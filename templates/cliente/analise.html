@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% import "_auditoria.html" as audit %}
+
+{% block title %}Análise publicada — NEXO{% endblock %}
+{% block page_title %}Análise{% endblock %}
+
+{% block content %}
+{# SEC-003: `rel` é a versão PUBLICADA (cliente.analise); o rascunho não chega aqui. #}
+{% set rel = rel if rel is defined else (analise.relatorio.publicada if analise.relatorio else none) %}
+{% set ind = analise.indicador %}
+
+<div class="page-head">
+    <div>
+        <h1>{{ rel.titulo if rel else 'Análise publicada' }}</h1>
+        <p class="sub">Análise {{ analise.tipo_periodo|lower }} · {{ m.periodo(analise.periodo_efetivo[0], analise.periodo_efetivo[1]) }}</p>
+    </div>
+    <div class="page-head-actions">
+        {% if pode_exportar_pdf %}
+        <a href="{{ url_for('cliente.analise_pdf', id_analise=analise.id_analise) }}" class="btn-nexo"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Exportar PDF</a>
+        {% endif %}
+        <a href="{{ url_for('cliente.historico') }}" class="btn-ghost"><i class="bi bi-clock-history" aria-hidden="true"></i> Histórico</a>
+        <a href="{{ url_for('cliente.dashboard') }}" class="btn-ghost"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar ao painel</a>
+    </div>
+</div>
+
+{% if not pode_exportar_pdf %}
+<div class="banner-suspensa" role="status">
+    <i class="bi bi-file-earmark-lock" aria-hidden="true"></i>
+    <div><strong>{{ mensagem_pdf_encerrado }}</strong></div>
+</div>
+{% endif %}
+
+{# ===================== Seção 1 — Devolutiva (lida primeiro) ===================== #}
+<div class="nexo-card-head px-0" style="border:none;">
+    <div><h2><i class="bi bi-file-earmark-text text-purple" aria-hidden="true"></i> Devolutiva estratégica</h2></div>
+</div>
+<div class="nexo-card mb-3 {{ 'ia-doc' if (rel and rel.gerado_por_ia) }}">
+    {% if rel and rel.gerado_por_ia %}
+    <div class="ia-banner"><i class="bi bi-robot" aria-hidden="true"></i><span>Gerado por <strong>Inteligência Artificial Nexo</strong> · síntese automática dos indicadores e da Curva ABC</span></div>
+    {% endif %}
+    <div class="nexo-card-body relatorio-doc">
+        {% if rel.resumo_executivo %}
+        <div class="relatorio-block">
+            <div class="rb-label"><i class="bi bi-card-text" aria-hidden="true"></i> Resumo executivo</div>
+            <div class="rb-body">{{ rel.resumo_executivo }}</div>
+        </div>
+        {% endif %}
+        <div class="relatorio-block is-conclusao mb-0">
+            <div class="rb-label"><i class="bi bi-flag" aria-hidden="true"></i> Conclusão estratégica</div>
+            <div class="rb-body">{{ rel.conclusao_estrategica }}</div>
+        </div>
+    </div>
+</div>
+<div class="d-flex flex-wrap align-items-center gap-2 mb-5">
+    <span class="analise-duvidas small">Dúvidas sobre esta análise?</span>
+    <a href="{{ url_for('cliente.tickets', novo=1) }}" class="btn-ghost btn-sm-x"><i class="bi bi-life-preserver" aria-hidden="true"></i> Abrir chamado</a>
+</div>
+
+{# ===================== Seção 2 — Síntese executiva ===================== #}
+{% if semaforos %}
+<div class="nexo-card-head px-0" style="border:none;">
+    <div><h2><i class="bi bi-stoplights text-purple" aria-hidden="true"></i> Síntese executiva</h2><p class="sub">O que fazer agora e por quê</p></div>
+</div>
+<div class="semaforo-grid mb-5">
+    {% for card in semaforos %}{{ m.semaforo_card(card) }}{% endfor %}
+</div>
+{% endif %}
+
+{# ===================== Seção 3 — Indicadores, gráficos e Curva ABC ===================== #}
+<div class="nexo-card-head px-0" style="border:none;">
+    <div><h2><i class="bi bi-bar-chart-line text-purple" aria-hidden="true"></i> Indicadores do período</h2></div>
+</div>
+{% if ind %}
+<div class="row g-3 mb-3 overview-kpis">
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Faturamento total</span><span class="kpi-icon is-green"><i class="bi bi-graph-up-arrow"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(ind.faturamento_total) }}</div></div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Total comprado</span><span class="kpi-icon is-info"><i class="bi bi-bag-check"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(ind.total_comprado) }}</div></div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Indicador de Pressão de Estoque</span><span class="kpi-icon is-amber"><i class="bi bi-box-seam" aria-hidden="true"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(ind.saldo_estimado_compras_vendas) }}</div>{% set pressao = ind.saldo_estimado_compras_vendas %}<div class="kpi-foot">{% if pressao is none %}—{% elif pressao > 0 %}Compras acima das vendas no período{% elif pressao < 0 %}Vendas acima das compras no período{% else %}Compras iguais às vendas no período{% endif %}</div></div>
+    </div>
+</div>
+<div class="mb-4">{{ m.nota_pressao() }}</div>
+
+<div class="row g-3 mb-3 overview-kpis">
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Produto mais vendido</span><span class="kpi-icon"><i class="bi bi-trophy"></i></span></div><div class="fw-bold mt-1">{{ ind.produto_mais_vendido_nome or '—' }}</div><div class="kpi-foot">{{ m.num(ind.produto_mais_vendido_quantidade) }} un</div></div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Maior faturamento</span><span class="kpi-icon"><i class="bi bi-cash-stack"></i></span></div><div class="fw-bold mt-1">{{ ind.produto_maior_faturamento_nome or '—' }}</div><div class="kpi-foot">R$ {{ m.brl(ind.produto_maior_faturamento_valor) }}</div></div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Maior saldo estimado parado</span><span class="kpi-icon"><i class="bi bi-archive" aria-hidden="true"></i></span></div><div class="fw-bold mt-1">{{ ind.produto_maior_saldo_parado_nome or 'Não calculado' }}</div><div class="kpi-foot">{% if ind.saldo_estimado_parado is not none %}{{ m.num(ind.saldo_estimado_parado) }} un compradas a mais do que as vendidas{% else %}Nenhum produto comprado acima do vendido, ou o relatório de compras não traz produto e quantidade.{% endif %}</div></div>
+    </div>
+</div>
+
+<div class="plot-row plot-row-detail mb-5" data-par-abc>
+    <div class="plot-column">
+        <div class="nexo-card h-100">
+            <div class="nexo-card-head"><div><h2>Compras x Vendas</h2><p class="sub">Comparativo do período</p></div></div>
+            <div class="nexo-card-body"><div id="chartAnaliseCli" class="chart-box sm"></div></div>
+        </div>
+    </div>
+    <div class="plot-column">
+        <div class="nexo-card h-100">
+            <div class="nexo-card-head"><div><h2>Curva ABC: produtos que mais faturaram</h2><p class="sub">Faturamento dos 10 primeiros e quanto somam do total</p></div></div>
+            <div class="nexo-card-body">
+                {% if abc_chart %}<div id="chartAbcAnalise" class="chart-box sm"></div>{% else %}
+                <p class="text-muted-2 mb-0" style="font-size:0.9rem;">Curva ABC não disponível para esta análise.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if analise.curva_abc %}
+{% set cont = {'A': 0, 'B': 0, 'C': 0} %}
+{% for p in analise.curva_abc %}{% if cont.update({p.classe_abc: cont[p.classe_abc] + 1}) %}{% endif %}{% endfor %}
+<div class="nexo-card-head px-0" style="border:none;">
+    <div><h2><i class="bi bi-bezier2 text-purple" aria-hidden="true"></i> Classificação ABC dos produtos</h2><p class="sub">Todos os produtos do período, do que mais faturou ao que menos faturou. Use os filtros para ver cada classe.</p></div>
+</div>
+
+{# ---- Pílulas de filtro dinâmico (sem reload) ---- #}
+<div class="abc-filter" id="abcFilter" role="group" aria-label="Filtrar produtos por classe ABC">
+    <button type="button" class="abc-pill is-active" aria-pressed="true" data-abc-filter="ALL">Todos <span class="abc-pill-count">{{ analise.curva_abc|length }}</span></button>
+    <button type="button" class="abc-pill" aria-pressed="false" data-abc-filter="A"><span class="abc-dot abc-a" aria-hidden="true"></span>Classe A <span class="abc-pill-count">{{ cont['A'] }}</span></button>
+    <button type="button" class="abc-pill" aria-pressed="false" data-abc-filter="B"><span class="abc-dot abc-b" aria-hidden="true"></span>Classe B <span class="abc-pill-count">{{ cont['B'] }}</span></button>
+    <button type="button" class="abc-pill" aria-pressed="false" data-abc-filter="C"><span class="abc-dot abc-c" aria-hidden="true"></span>Classe C <span class="abc-pill-count">{{ cont['C'] }}</span></button>
+</div>
+
+<div class="table-wrap mb-3">
+    <div class="table-responsive-x">
+        <table class="nexo-table" id="abcTable">
+            <thead><tr><th>#</th><th>Produto</th><th>Classe</th><th class="text-end">Qtde vendida</th><th class="text-end">Faturamento</th><th class="text-end">% conciliado</th><th class="text-end">% acumulado</th></tr></thead>
+            <tbody>
+                {% for p in analise.curva_abc %}
+                <tr data-classe="{{ p.classe_abc }}">
+                    <td class="t-mono t-mut">{{ p.posicao_ranking }}</td>
+                    <td>{{ p.produto_nome }}</td>
+                    <td>{{ m.badge_abc(p.classe_abc) }}</td>
+                    <td class="text-end t-mono">{% if p.quantidade is not none %}{{ m.num(p.quantidade) }}{% else %}—{% endif %}</td>
+                    <td class="text-end t-mono">R$ {{ m.brl(p.faturamento) }}</td>
+                    <td class="text-end t-mono t-mut">{{ ('%.2f'|format(p.percentual_individual|float))|replace('.', ',') }}%</td>
+                    <td class="text-end t-mono t-mut">{{ ('%.2f'|format(p.percentual_acumulado|float))|replace('.', ',') }}%</td>
+                </tr>
+                {% endfor %}
+                <tr id="abcEmptyRow" hidden><td colspan="7" class="text-center t-mut" style="padding:22px;">Nenhum produto nesta classe.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="mb-5">{{ m.nota_abc() }}</div>
+{% endif %}
+{% else %}
+<div class="nexo-card mb-5">
+    <div class="empty-state">
+        <div class="es-icon"><i class="bi bi-bar-chart-line"></i></div>
+        <h3>Os números desta análise não estão disponíveis.</h3>
+        <p>A devolutiva, no início da página, traz a leitura do período.</p>
+    </div>
+</div>
+{% endif %}
+
+{# ---------------- Origem dos números desta análise (no fim) ---------------- #}
+{{ audit.barra(auditoria) }}
+{% endblock %}
+
+{% block extra_js %}
+{% if analise.indicador %}
+<script nonce="{{ csp_nonce }}">
+  /* Mesma leitura do comparativo da Visão Geral: Compras em âmbar, Vendas em azul. */
+  NEXO.graficosDoTema(function () {
+    NEXO.plot('chartAnaliseCli', [{
+      type: 'bar',
+      x: ['Compras', 'Vendas'],
+      y: [{{ (analise.indicador.total_comprado or 0)|float }}, {{ (analise.indicador.faturamento_total or 0)|float }}],
+      marker: { color: [NEXO.colors.barAmber, NEXO.colors.barInfo], line: { color: NEXO.colors.barEdge, width: 1 } },
+      width: 0.5,
+      texttemplate: 'R$ %{y:,.0f}', textposition: 'outside', cliponaxis: false,
+      textfont: { color: NEXO.colors.textStrong, size: 12.5, family: 'JetBrains Mono, monospace' },
+      hovertemplate: '<b>%{x}</b><br>R$ %{y:,.2f}<extra></extra>'
+    }], {
+      yaxis: { tickprefix: 'R$ ', tickformat: ',.0f', rangemode: 'tozero', fixedrange: true },
+      xaxis: { fixedrange: true, tickfont: { size: 13, color: NEXO.colors.textStrong } },
+      margin: { l: 64, r: 18, t: 32, b: 42 }, bargap: 0.45, height: 300
+    });
+    NEXO.descrever('chartAnaliseCli', 'Compras x Vendas do período: compras R$ ' + NEXO.fmtBRL({{ (analise.indicador.total_comprado or 0)|float }}) +
+                   ', vendas R$ ' + NEXO.fmtBRL({{ (analise.indicador.faturamento_total or 0)|float }}) + '.');
+  });
+</script>
+{% if abc_chart %}
+<script nonce="{{ csp_nonce }}">
+  window.NEXO_ABC = {{ abc_chart|tojson }};
+  NEXO.graficosDoTema(function () {
+    NEXO.plotParetoAbc('chartAbcAnalise', window.NEXO_ABC);
+  });
+</script>
+{% endif %}
+{% endif %}
+
+{# ---- Filtro dinâmico da Curva ABC (client-side, sem reload) ---- #}
+<script nonce="{{ csp_nonce }}">
+  (function () {
+    var filtro = document.getElementById('abcFilter');
+    var tabela = document.getElementById('abcTable');
+    if (!filtro || !tabela) return;
+    var linhas = Array.prototype.slice.call(tabela.querySelectorAll('tbody tr[data-classe]'));
+    var vazio = document.getElementById('abcEmptyRow');
+
+    filtro.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-abc-filter]');
+      if (!btn) return;
+      var alvo = btn.getAttribute('data-abc-filter');
+
+      filtro.querySelectorAll('.abc-pill').forEach(function (p) { p.classList.remove('is-active'); p.setAttribute('aria-pressed', 'false'); });
+      btn.classList.add('is-active');
+      btn.setAttribute('aria-pressed', 'true');
+
+      var visiveis = 0;
+      linhas.forEach(function (tr) {
+        var mostra = (alvo === 'ALL') || (tr.getAttribute('data-classe') === alvo);
+        tr.hidden = !mostra;
+        if (mostra) visiveis++;
+      });
+      if (vazio) vazio.hidden = !!visiveis;
+    });
+  })();
+</script>
+{% endblock %}

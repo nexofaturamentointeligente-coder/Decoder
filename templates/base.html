@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bs-theme="dark" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {# Apenas portais. Resolve a preferência antes das folhas de estilo e da primeira pintura. #}
+    {% if current_user.is_authenticated %}
+    <script nonce="{{ csp_nonce }}">
+      (function () {
+        'use strict';
+        var raiz = document.documentElement;
+        var sistema = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+        var modo, gravado = true;
+
+        function validar(valor) {
+          return valor === 'light' || valor === 'system' ? valor : 'dark';
+        }
+        function refletir() {
+          var grupo = document.getElementById('modo-cor');
+          if (!grupo) return;
+          grupo.disabled = false;
+          var opcao = grupo.querySelector('input[value="' + modo + '"]');
+          if (opcao) opcao.checked = true;
+          var atual = raiz.getAttribute('data-theme') === 'light' ? 'claro' : 'escuro';
+          var mensagem = modo === 'system' ? 'O sistema está no modo ' + atual + '.' : '';
+          if (modo === 'system' && !sistema) mensagem = 'Sem preferência do dispositivo, o NEXO usa o modo escuro.';
+          if (!gravado) mensagem += ' O navegador só permite aplicar a escolha nesta página.';
+          document.getElementById('modo-cor-estado').textContent = mensagem.trim();
+        }
+        function aplicar(valor) {
+          modo = validar(valor);
+          var tema = modo === 'system' ? (sistema && !sistema.matches ? 'light' : 'dark') : modo;
+          raiz.setAttribute('data-color-mode', modo);
+          raiz.setAttribute('data-theme', tema);
+          raiz.setAttribute('data-bs-theme', tema);
+          refletir();
+          if (window.NEXO && NEXO.definirPaleta && NEXO.tema !== tema) {
+            NEXO.definirPaleta(tema);
+            window.dispatchEvent(new Event('nexo:tema'));
+          }
+        }
+        function ler() {
+          var valor;
+          try { valor = window.localStorage.getItem('theme'); }
+          catch (erro) { gravado = false; }
+          aplicar(valor);
+        }
+        ler();
+        document.addEventListener('DOMContentLoaded', refletir);
+        document.addEventListener('change', function (evento) {
+          if (!evento.target.matches('#modo-cor input[type="radio"][name="modo-cor"]')) return;
+          var novo = validar(evento.target.value);
+          gravado = true;
+          try { window.localStorage.setItem('theme', novo); } catch (erro) { gravado = false; }
+          aplicar(novo);
+        });
+        function seguirSistema() {
+          if (modo === 'system') aplicar(modo);
+        }
+        if (sistema && sistema.addEventListener) sistema.addEventListener('change', seguirSistema);
+        else if (sistema && sistema.addListener) sistema.addListener(seguirSistema);
+        window.addEventListener('storage', function (evento) {
+          if (evento.key === 'theme' || evento.key === null) ler();
+        });
+        window.addEventListener('pageshow', function (evento) {
+          if (evento.persisted && gravado) ler();
+          else aplicar(modo);
+        });
+      })();
+    </script>
+    {% endif %}
+    {# Token CSRF exposto para chamadas fetch/AJAX (enviado no header X-CSRFToken). #}
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}NEXO — Faturamento Inteligente{% endblock %}</title>
+
+    <!-- Fontes: Inter (texto) + JetBrains Mono (KPIs/números) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap 5 + ícones (sem build step). SEC-009: versões fixas com SRI. -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
+
+    <!-- Design system interno NEXO -->
+    <link href="{{ url_for('static', filename='css/nexo.css') }}" rel="stylesheet">
+    {% if current_user.is_authenticated %}
+    {# Tema claro: só atua com <html data-theme="light"> (ver o script do início do <head>). #}
+    <link href="{{ url_for('static', filename='css/nexo-tema-claro.css') }}" rel="stylesheet">
+    {# Em telas estreitas o perfil continua na gaveta. Nomes longos cedem ao
+       título da página, com o nome completo disponível no atributo title. #}
+    <style>
+      @media (max-width: 389.98px) { .topbar-right .user-chip { display: none; } }
+      .user-meta { max-width: calc(100vw - 756px); }
+      .user-meta strong { margin: 0 -2px -2px; padding: 0 2px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    </style>
+    {% endif %}
+
+    {% block extra_head %}{% endblock %}
+    {% block extra_css %}{% endblock %}
+</head>
+<body{% if bloqueio_termos %} class="termos-bloqueio"{% endif %}>
+
+{# ===================================================================
+   Layout interno (sidebar + topbar) para usuário autenticado.
+   Visitante (tela de login) cai no layout centralizado .auth-wrap.
+   =================================================================== #}
+{% if current_user.is_authenticated %}
+{# Primeiro item da ordem de Tab: pula sidebar, topbar e sino direto para o conteúdo.
+   Com o aceite dos termos pendente, o portal fica inerte atrás do modal (sem JavaScript
+   também): nada dele recebe foco nem clique, e o servidor nem desenhou a página pedida. #}
+{% if not bloqueio_termos %}<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>{% endif %}
+<div class="app-shell" id="appShell"{% if bloqueio_termos %} inert{% endif %}>
+
+    <aside class="sidebar" id="sidebar">
+        {# Fechar a gaveta no celular: fica ao lado dela, sobre o véu (oculto no desktop). #}
+        <button class="sidebar-close" id="navClose" type="button" aria-label="Fechar menu">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+        <div class="sidebar-brand">
+            <span class="brand-logo">
+                <img src="{{ url_for('static', filename='img/nexo-cubo-transparente.png') }}" alt="" width="253" height="279" decoding="async">
+            </span>
+            <div class="brand-text">
+                <strong>NEXO</strong>
+                <small>Faturamento Inteligente</small>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            {% if current_user.is_admin %}
+            <span class="nav-role">Administração</span>
+            <span class="nav-section">Operação</span>
+            {% set atual = request.endpoint == 'admin.dashboard' %}
+            <a{% if atual %} aria-current="page"{% endif %} class="nav-item {{ 'active' if atual }}" href="{{ url_for('admin.dashboard') }}">
+                <i class="bi bi-grid-1x2"></i> Dashboard
+            </a>
+            {% set atual = request.endpoint in ['admin.empresas', 'admin.empresa_nova', 'admin.empresa_editar'] or (request.endpoint or '').startswith('contratos.') and request.endpoint != 'contratos.visao_geral' %}
+            <a{% if atual %} aria-current="page"{% endif %} class="nav-item {{ 'active' if atual }}" href="{{ url_for('admin.empresas') }}">
+                <i class="bi bi-buildings"></i> Empresas
+            </a>
+            {% set atual = request.endpoint == 'contratos.visao_geral' %}
+            <a{% if atual %} aria-current="page"{% endif %} class="nav-item {{ 'active' if atual }}" href="{{ url_for('contratos.visao_geral') }}">
+                <i class="bi bi-file-earmark-text"></i> Contratos
+            </a>
+            {% set atual = request.endpoint in ['admin.analises', 'admin.analise_nova', 'admin.analise_upload', 'admin.analise_relatorio', 'admin.processar_analise', 'admin.analises_gerenciar', 'admin.analises_empresa'] %}
+            <a{% if atual %} aria-current="page"{% endif %} class="nav-item {{ 'active' if atual }}" href="{{ url_for('admin.analises') }}">
+                <i class="bi bi-clipboard-data"></i> Análises
+            </a>
+            <span class="nav-section">Relacionamento</span>
+            {% set atual = (request.endpoint or '').startswith('leads.') %}
+            <a{% if atual %} aria-current="page"{% endif %} class="nav-item {{ 'active' if atual }}" href="{{ url_for('leads.lista') }}">
+                <i class="bi bi-funnel"></i> Avaliação de Cenário
+            </a>
+            {% set atual = request.endpoint in ['admin.tickets', 'admin.ticket_detalhe'] %}
+            <a{% if atual %} aria-current="page"{% endif %} class="nav-item {{ 'active' if atual }}" href="{{ url_for('admin.tickets') }}">
+                <i class="bi bi-life-preserver"></i> Suporte
+            </a>
+            {% set atual = (request.endpoint or '').startswith('avaliacoes.admin_') %}
+            <a{% if atual %} aria-current="page"{% endif %} class="nav-item {{ 'active' if atual }}" href="{{ url_for('avaliacoes.admin_lista') }}">
+                <i class="bi bi-star"></i> Avaliações
+            </a>
+            <span class="nav-section">Sistema</span>
+            {% set atual = request.endpoint in ['admin.configuracoes', 'admin.configuracoes_documento', 'admin.termos_aceites'] %}
+            <a{% if atual %} aria-current="page"{% endif %} class="nav-item {{ 'active' if atual }}" href="{{ url_for('admin.configuracoes') }}">
+                <i class="bi bi-gear"></i> Configurações
+            </a>
+            {% set atual = request.endpoint == 'admin.lixeira' %}
+            <a{% if atual %} aria-current="page"{% endif %} class="nav-item {{ 'active' if atual }}" href="{{ url_for('admin.lixeira') }}">
+                <i class="bi bi-trash"></i> Lixeira
+            </a>
+            {# A Base de Conhecimento (CMS do Guia) saiu do menu administrativo em 28/10/2026
+               por decisão do proprietário; o conteúdo do Guia do cliente e do NexoBot
+               continua existindo e sendo servido normalmente. #}
+            {% else %}
+            <span class="nav-section">Minha Empresa</span>
+            {# Itens conforme o plano (entitlements.MENU_CLIENTE): os de plano superior vêm com
+               cadeado e selo UPGRADE; sem o esquema dos planos, só os de sempre. #}
+            {% import "_planos.html" as pl %}
+            {% for item in menu_cliente | default([]) %}
+            {{ pl.item_menu(item, request.endpoint) }}
+            {% endfor %}
+            {% endif %}
+        </nav>
+
+        <div class="sidebar-foot">
+            {# Sessão ativa: quem está conectado e com qual perfil, logo acima do "Sair". #}
+            <div class="sidebar-session">
+                <span class="user-avatar" aria-hidden="true">{{ (current_user.nome or '?')[:1]|upper }}</span>
+                <div class="session-meta">
+                    <strong>{{ current_user.nome }}</strong>
+                    <small><span class="session-dot" aria-hidden="true"></span> Sessão ativa · {{ 'Administrador' if current_user.is_admin else 'Cliente' }}</small>
+                </div>
+            </div>
+            {# SEC-002: sair é uma ação (POST + CSRF), não um link navegável. #}
+            <form method="POST" action="{{ url_for('auth.logout') }}" class="nav-logout-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="nav-item nav-logout">
+                    <i class="bi bi-box-arrow-right"></i> Sair
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <div class="main-area">
+        <header class="topbar">
+            <button class="nav-toggle" id="navToggle" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded="false">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </button>
+            <div class="topbar-title"><small>{{ 'Administração' if current_user.is_admin else 'Minha empresa' }}</small>{% block page_title %}NEXO{% endblock %}</div>
+            <div class="topbar-right">
+                {% if current_user.is_authenticated and current_user.is_cliente and not bloqueio_termos %}
+                {# ---------------- NexoBot — widget de suporte do portal ----------------
+                   O catálogo de páginas permitidas vem do backend (mesma lista que valida
+                   as ações da API). Comportamento em static/js/nexobot.js. #}
+                <div class="nexobot" id="nexobot"
+                     data-endpoint="{{ url_for('api.suporte_bot') }}"
+                     data-destinos="{{ nexobot_destinos | default({}) | tojson | forceescape }}">
+                    <button class="nexobot-launcher" id="nexobotLauncher" type="button"
+                            title="NexoBot" aria-label="Abrir NexoBot — assistente do portal" aria-controls="nexobotPanel"
+                            aria-expanded="false" aria-haspopup="dialog">
+                        <i class="bi bi-robot" aria-hidden="true"></i>
+                        <span class="nexobot-launcher-label" aria-hidden="true">NexoBot</span>
+                    </button>
+                    <div class="nexobot-panel" id="nexobotPanel" role="dialog" aria-modal="false"
+                         aria-labelledby="nexobotTitulo" aria-describedby="nexobotSubtitulo" hidden>
+                        <header class="nexobot-head">
+                            <span class="nexobot-avatar" aria-hidden="true"><i class="bi bi-robot"></i></span>
+                            <div class="nexobot-head-text">
+                                <span class="nexobot-title" id="nexobotTitulo">NexoBot</span>
+                                <span class="nexobot-subtitle" id="nexobotSubtitulo">Assistente do portal NEXO · responde com a base de conhecimento do portal</span>
+                            </div>
+                            <button class="nexobot-close" id="nexobotClose" type="button" aria-label="Fechar o NexoBot"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                        </header>
+                        <div class="nexobot-msgs" id="nexobotMsgs" role="log" aria-live="polite" aria-relevant="additions" tabindex="0" aria-label="Conversa com o NexoBot"></div>
+                        <p class="visually-hidden" id="nexobotStatus" role="status" aria-live="polite"></p>
+                        {% if nexobot_ia_externa %}
+                        <p class="small px-3 mb-1" id="nexobotPrivacidade">A pergunta e trechos do Guia podem passar pela IA da Hugging Face. Evite dados pessoais, valores e senhas.</p>
+                        {% endif %}
+                        <form class="nexobot-form" id="nexobotForm" novalidate>
+                            <label class="visually-hidden" for="nexobotInput">Mensagem para o NexoBot</label>
+                            <textarea id="nexobotInput" class="nexobot-input" rows="1"{% if nexobot_ia_externa %} aria-describedby="nexobotPrivacidade"{% endif %} placeholder="Pergunte sobre o NEXO ou sobre o portal…"
+                                      maxlength="1000" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" spellcheck="true"></textarea>
+                            <button type="submit" id="nexobotEnviar" class="nexobot-send" aria-label="Enviar mensagem" disabled><i class="bi bi-send-fill" aria-hidden="true"></i></button>
+                        </form>
+                        <p class="nexobot-hint" id="nexobotHint" aria-hidden="true">Enter envia · Shift+Enter quebra a linha</p>
+                    </div>
+                </div>
+                {% endif %}
+                {# ---------------- Sininho de notificações ---------------- #}
+                <div class="dropdown nexo-bell">
+                    {% set _c = notif_nao_lidas or 0 %}
+                    <button class="bell-btn" type="button" id="bellBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Notificações{{ ' (%d não lidas)' % _c if _c else '' }}">
+                        <i class="bi bi-bell" aria-hidden="true"></i>
+                        <span class="bell-badge" id="bellBadge" aria-hidden="true" data-count="{{ _c }}" {% if _c == 0 %}style="display:none;"{% endif %}>{{ _c if _c < 100 else '99+' }}</span>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end bell-menu" aria-labelledby="bellBtn">
+                        <div class="bell-head">
+                            <span class="bell-head-title"><i class="bi bi-bell-fill"></i> Notificações</span>
+                        </div>
+                        <div class="bell-list" id="bellList">
+                            {% from "_macros.html" import horario %}
+                            {% for n in notif_recentes %}
+                            {% set _b = badge_notif(n.texto) %}
+                            {# SEC-002: abrir marca como lida, logo é POST + CSRF (botão), não link. #}
+                            <form method="POST" action="{{ url_for('notificacoes.abrir', id_notificacao=n.id_notificacao) }}" class="bell-item-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="bell-item {{ 'is-unread' if not n.lida }}">
+                                    <span class="bell-dot"></span>
+                                    <span class="bell-text">
+                                        <span class="nbadge nb-{{ _b.tipo }}">{{ _b.rotulo }}</span>
+                                        <span class="bell-msg">{{ n.texto }}</span>
+                                        <small>{{ horario(n.data_criacao, 'curto') }}</small>
+                                    </span>
+                                </button>
+                            </form>
+                            {% endfor %}
+                            <div class="bell-empty" id="bellEmpty" {% if notif_recentes %}style="display:none;"{% endif %}><i class="bi bi-bell-slash"></i> Nenhuma notificação ainda.</div>
+                        </div>
+                        <div class="bell-foot" id="bellFoot" {% if _c == 0 %}style="display:none;"{% endif %}>
+                            <form method="POST" action="{{ url_for('notificacoes.marcar_lidas') }}" class="m-0" id="bellMarkForm">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="bell-mark"><i class="bi bi-check2-all"></i> Marcar todas como lidas</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="user-chip">
+                    <span class="user-avatar">{{ (current_user.nome or '?')[:1]|upper }}</span>
+                    <div class="user-meta">
+                        <strong title="{{ current_user.nome }}">{{ current_user.nome }}</strong>
+                        <small>{{ 'Administrador' if current_user.is_admin else 'Cliente' }}</small>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="page" id="conteudo" tabindex="-1">
+{% else %}
+<div class="auth-wrap">
+{% endif %}
+
+            {# Flashes globais pertencem somente às páginas autenticadas.
+               A tela de login renderiza seus próprios erros dentro do card, e o modal
+               do aceite dos termos, dentro dele. #}
+            {% if current_user.is_authenticated and not bloqueio_termos %}
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                    <div class="flash-stack">
+                        {% for category, message in messages %}
+                        {% set dismiss_auto = category in ['success', 'info'] %}
+                        {% set cat = 'danger' if category == 'error' else category %}
+                        {% set icons = {'success': 'bi-check-circle-fill', 'danger': 'bi-exclamation-octagon-fill', 'warning': 'bi-exclamation-triangle-fill', 'info': 'bi-info-circle-fill'} %}
+                        {# Toda mensagem pode ser fechada à mão; as de sucesso/informação também
+                           somem sozinhas, mas a contagem pausa com o mouse ou o foco sobre elas. #}
+                        <div class="alert alert-{{ cat }} d-flex align-items-start gap-2 alert-dismissible fade show"
+                             role="alert"
+                             {% if dismiss_auto %}data-auto-dismiss-ms="6000"{% endif %}>
+                            <i class="bi {{ icons.get(cat, 'bi-info-circle-fill') }} flash-icon" aria-hidden="true"></i>
+                            <div class="flash-text">{{ message }}</div>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                {% endwith %}
+            {% endif %}
+
+            {% block content %}{% endblock %}
+
+{% if current_user.is_authenticated %}
+        </main>
+    </div>
+</div>
+{% else %}
+</div>
+{% endif %}
+
+{% if bloqueio_termos %}
+{% from "_macros.html" import modal_termos %}
+{{ modal_termos(termos_documentos, termos_proximo) }}
+{% endif %}
+
+    <!-- Bootstrap bundle (Popper incluso). SEC-009: SRI em todo script de CDN. -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <!-- Plotly.js (gráficos na paleta do tema: NEXO.colors) -->
+    <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" integrity="sha384-cCVCZkAjYNxaYKbM8lsArLznDF/SvMFr1jcZrvOpSTCa0W40ZAdLzHCEulnUa5i7" crossorigin="anonymous"></script>
+
+    <script nonce="{{ csp_nonce }}">
+      /* ---- Confirmação de formulários (sem manipuladores inline: CSP, SEC-010) ----
+         <form data-confirm="Pergunta?"> pede confirmação antes de enviar.
+         <form data-envio-unico> ignora novo envio enquanto o primeiro está em curso; libera depois
+         de um prazo (a rede pode ter caído) ou quando o navegador devolve a página pelo Voltar. */
+      document.addEventListener('submit', function (evento) {
+        var formulario = evento.target;
+        if (!formulario || !formulario.dataset) return;
+        var unico = formulario.dataset.envioUnico !== undefined;
+        if (unico && formulario.dataset.enviado) {
+          evento.preventDefault();
+          return;
+        }
+        if (formulario.dataset.confirm && !window.confirm(formulario.dataset.confirm)) {
+          evento.preventDefault();
+          return;
+        }
+        if (unico) {
+          formulario.dataset.enviado = '1';
+          window.setTimeout(function () { delete formulario.dataset.enviado; }, 10000);
+        }
+      }, true);
+      window.addEventListener('pageshow', function (evento) {
+        if (!evento.persisted) return;
+        document.querySelectorAll('form[data-enviado]').forEach(function (formulario) {
+          delete formulario.dataset.enviado;
+        });
+      });
+
+      /* O navegador pode considerar visível um controle que está sob a barra sticky,
+         mesmo com scroll-margin. Só corrigir o foco dentro do conteúdo da página. */
+      (function () {
+        var conteudo = document.getElementById('conteudo');
+        var topo = document.querySelector('.topbar');
+        if (!conteudo || !topo) return;
+        conteudo.addEventListener('focusin', function (evento) {
+          var alvo = evento.target;
+          if (alvo.closest('.modal, [role="dialog"]')) return;
+          // Um clique na legenda do Plotly pode focar o próprio <main>. Mantém
+          // a posição para concluir a seleção da série, inclusive após mudar de tema.
+          if (alvo === conteudo && conteudo.querySelector('.js-plotly-plot:active')) return;
+          var limite = topo.getBoundingClientRect().bottom + 8;
+          var inicio = alvo.getBoundingClientRect().top;
+          if (inicio < limite) {
+            window.scrollBy({top: Math.floor(inicio - limite), behavior: 'instant'});
+          }
+        });
+      }());
+
+      /* ---- Toggle da sidebar no mobile ---- */
+      (function () {
+        var shell = document.getElementById('appShell');
+        var toggle = document.getElementById('navToggle');
+        var overlay = document.getElementById('sidebarOverlay');
+        var sidebar = document.getElementById('sidebar');
+        var fechar = document.getElementById('navClose');
+        var pagina = document.querySelector('.main-area');
+        var gaveta = window.matchMedia ? window.matchMedia('(max-width: 991.98px)') : null;
+        function definir(aberta, devolverFoco) {
+          if (!shell) return;
+          shell.classList.toggle('nav-open', aberta);
+          /* Com a gaveta aberta, o conteúdo atrás do véu sai do Tab e do leitor de tela;
+             quem fecha é o botão visível dentro da gaveta (#navClose), o véu ou o Esc. */
+          if (pagina) pagina.inert = !!(aberta && gaveta && gaveta.matches);
+          if (toggle) {
+            toggle.setAttribute('aria-expanded', aberta ? 'true' : 'false');
+            toggle.setAttribute('aria-label', aberta ? 'Fechar menu' : 'Abrir menu');
+          }
+          if (aberta && sidebar && gaveta && gaveta.matches) {
+            var alvo = sidebar.querySelector('.nav-item.active') || sidebar.querySelector('a[href]');
+            if (alvo) window.setTimeout(function () { alvo.focus({ preventScroll: true }); }, 0);
+          } else if (!aberta && devolverFoco && toggle) {
+            toggle.focus();
+          }
+        }
+        if (toggle && shell) {
+          toggle.addEventListener('click', function () { definir(!shell.classList.contains('nav-open')); });
+        }
+        if (overlay && shell) {
+          overlay.addEventListener('click', function () { definir(false, true); });
+        }
+        if (fechar && shell) {
+          fechar.addEventListener('click', function () { definir(false, true); });
+        }
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && shell && shell.classList.contains('nav-open')) {
+            definir(false, true);
+          }
+        });
+        /* Voltando à largura de desktop com a gaveta aberta: estado limpo. */
+        if (gaveta && gaveta.addEventListener) {
+          gaveta.addEventListener('change', function (e) {
+            if (!e.matches && shell && shell.classList.contains('nav-open')) {
+              var focoNoFechar = document.activeElement === fechar;
+              definir(false);
+              if (focoNoFechar && sidebar) {
+                var item = sidebar.querySelector('.nav-item.active') || sidebar.querySelector('a[href]');
+                if (item) item.focus({ preventScroll: true });
+              }
+            }
+          });
+        }
+        /* Item ativo anunciado como página atual para leitores de tela. */
+        document.querySelectorAll('.sidebar .nav-item.active').forEach(function (item) {
+          item.setAttribute('aria-current', 'page');
+        });
+      })();
+
+      /* ---- Valores dos KPIs: numa linha enquanto couber; a fonte só diminui até
+             18px e, se ainda não couber, o valor quebra a linha (nunca é cortado) ---- */
+      (function () {
+        function ajustarKpis() {
+          document.querySelectorAll('.kpi-value').forEach(function (el) {
+            el.style.fontSize = '';
+            el.style.whiteSpace = '';
+            var tamanho = parseFloat(window.getComputedStyle(el).fontSize);
+            while (el.scrollWidth > el.clientWidth + 1 && tamanho > 18) {
+              // O tamanho calculado costuma ser fracionário (ex.: 18,86px): passos de 1px desceriam
+              // a 17,86px. O piso de 18px vale sempre; abaixo dele o valor quebra a linha.
+              tamanho = Math.max(18, tamanho - 1);
+              el.style.fontSize = tamanho + 'px';
+            }
+            if (el.scrollWidth > el.clientWidth + 1) el.style.whiteSpace = 'normal';
+          });
+        }
+        /* ---- Tabelas largas ----
+           Nenhuma coluna fica fixa por cima das outras. A tabela mais larga que o
+           contêiner rola dentro dele: a borda direita esmaece e uma dica "deslize"
+           aparece enquanto houver colunas à direita; o contêiner recebe foco e as
+           setas o rolam. Quando a tabela precisaria de bem mais que a largura
+           disponível (celular, tablet, zoom alto), ela vira uma grade de cartões:
+           uma linha por cartão, cada valor com o rótulo da coluna (data-label). */
+        var ACOES = /^a[çc](ão|ões|ao|oes)$/i;
+        function nomeDaTabela(caixa) {
+          var bloco = caixa.closest('.table-wrap, .nexo-card');
+          var titulo = bloco && bloco.querySelector('h2, h3');
+          return titulo ? titulo.textContent.replace(/\s+/g, ' ').trim() : 'Tabela';
+        }
+        function prepararTabela(caixa) {
+          if (caixa.dataset.pronta) return;
+          caixa.dataset.pronta = '1';
+          var tabela = caixa.querySelector('table');
+          if (tabela) {
+            var cabecalhos = Array.prototype.slice.call(tabela.querySelectorAll('thead th'));
+            var rotulos = cabecalhos.map(function (th) { return th.textContent.replace(/\s+/g, ' ').trim(); });
+            var ultimaEhAcoes = rotulos.length > 0 && ACOES.test(rotulos[rotulos.length - 1]);
+            /* Papéis explícitos: a semântica de tabela sobrevive ao display dos cartões. */
+            tabela.setAttribute('role', 'table');
+            tabela.querySelectorAll('tr').forEach(function (linha) { linha.setAttribute('role', 'row'); });
+            cabecalhos.forEach(function (th) { th.setAttribute('role', 'columnheader'); });
+            tabela.querySelectorAll('tbody tr').forEach(function (linha) {
+              Array.prototype.forEach.call(linha.cells, function (td, i) {
+                td.setAttribute('role', 'cell');
+                if (td.hasAttribute('colspan')) return;
+                if (!td.hasAttribute('data-label') && rotulos[i]) td.setAttribute('data-label', rotulos[i]);
+                if (ultimaEhAcoes && i === linha.cells.length - 1) td.classList.add('celula-acoes');
+              });
+            });
+          }
+          var dica = document.createElement('div');
+          dica.className = 'dica-rolagem';
+          dica.setAttribute('aria-hidden', 'true');
+          dica.innerHTML = '<i class="bi bi-arrow-left-right"></i> Deslize para ver as outras colunas';
+          caixa.appendChild(dica);
+          caixa.addEventListener('scroll', function () { marcarDica(caixa); }, { passive: true });
+          /* Foco pelo teclado num botão meio escondido: traz o botão inteiro para a vista. */
+          caixa.addEventListener('focusin', function (e) {
+            var alvo = e.target;
+            if (alvo && alvo !== caixa && alvo.scrollIntoView && alvo.matches && alvo.matches(':focus-visible')) {
+              alvo.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
+          });
+          /* Com o contêiner focado, as setas rolam a tabela. */
+          caixa.addEventListener('keydown', function (e) {
+            if (e.target !== caixa) return;
+            if (e.key === 'ArrowRight') { caixa.scrollLeft += 80; e.preventDefault(); }
+            else if (e.key === 'ArrowLeft') { caixa.scrollLeft -= 80; e.preventDefault(); }
+          });
+        }
+        function marcarDica(caixa) {
+          var resta = caixa.scrollWidth - caixa.clientWidth - caixa.scrollLeft;
+          caixa.classList.toggle('rola-mais', resta > 2 && !caixa.classList.contains('em-cartoes'));
+        }
+        function marcarTabelas() {
+          document.querySelectorAll('.table-responsive-x').forEach(function (caixa) {
+            prepararTabela(caixa);
+            caixa.classList.remove('em-cartoes');
+            var rola = caixa.scrollWidth > caixa.clientWidth + 1;
+            var cartoes = rola && caixa.scrollWidth > caixa.clientWidth * 1.35 && !!caixa.querySelector('tbody tr');
+            caixa.classList.toggle('em-cartoes', cartoes);
+            if (rola && !cartoes) {
+              caixa.setAttribute('tabindex', '0');
+              caixa.setAttribute('role', 'region');
+              caixa.setAttribute('aria-label', nomeDaTabela(caixa) + ': tabela com rolagem horizontal');
+            } else {
+              caixa.removeAttribute('tabindex');
+              caixa.removeAttribute('role');
+              caixa.removeAttribute('aria-label');
+            }
+            marcarDica(caixa);
+          });
+        }
+        function ajustar() { ajustarKpis(); marcarTabelas(); }
+        ajustar();
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustar);
+        var espera;
+        window.addEventListener('resize', function () {
+          window.clearTimeout(espera);
+          espera = window.setTimeout(ajustar, 120);
+        });
+        window.NEXO = window.NEXO || {};
+        NEXO.ajustarLayout = ajustar;
+      })();
+
+      /* ---- Confirmações leves somem sozinhas; a contagem pausa com o mouse ou o
+             foco sobre a mensagem, e todas têm o botão de fechar ---- */
+      document.querySelectorAll('[data-auto-dismiss-ms]').forEach(function (alertEl) {
+        var delay = Number(alertEl.getAttribute('data-auto-dismiss-ms')) || 6000;
+        var timer;
+        function fechar() {
+          if (window.bootstrap && bootstrap.Alert) {
+            bootstrap.Alert.getOrCreateInstance(alertEl).close();
+          } else {
+            alertEl.remove();
+          }
+        }
+        function armar() { window.clearTimeout(timer); timer = window.setTimeout(fechar, delay); }
+        function pausar() { window.clearTimeout(timer); }
+        alertEl.addEventListener('mouseenter', pausar);
+        alertEl.addEventListener('focusin', pausar);
+        alertEl.addEventListener('mouseleave', armar);
+        alertEl.addEventListener('focusout', armar);
+        armar();
+      });
+
+      /* ---- Dropzones de envio de arquivo (cliente e administrador) ----
+         O campo de arquivo continua na ordem de Tab (escondido só visualmente);
+         arrastar e soltar coloca o arquivo no campo; o nome, o estado e os erros
+         aparecem na própria dropzone; enviar sem arquivo é barrado antes do POST. */
+      (function () {
+        document.querySelectorAll('[data-dz]').forEach(function (dz) {
+          var input = dz.querySelector('[data-dz-input]');
+          var label = dz.querySelector('[data-dz-label]');
+          var estado = dz.querySelector('[data-dz-estado]');
+          var erro = dz.querySelector('[data-dz-erro]');
+          /* Opcionais: [data-dz-dica] com data-selecionado lembra o botão depois da escolha;
+             data-max-bytes confere o tamanho antes de subir (só na dropzone de um arquivo: a de
+             vários confere o total em planos.js). */
+          var dica = dz.querySelector('[data-dz-dica]');
+          var dicaOriginal = dica ? dica.textContent : '';
+          var maxBytes = dz.hasAttribute('data-dz-multiplo') ? 0 : (parseInt(dz.getAttribute('data-max-bytes') || '0', 10) || 0);
+          var form = dz.closest('form');
+          if (!input) return;
+          var aceitos = (input.getAttribute('accept') || '').split(',')
+            .map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+          function valido(nome) {
+            if (!aceitos.length) return true;
+            var n = String(nome).toLowerCase();
+            return aceitos.some(function (ext) { return n.slice(-ext.length) === ext; });
+          }
+          function mostrarErro(texto) {
+            dz.classList.add('is-erro');
+            if (erro) erro.textContent = texto;
+          }
+          function limparErro() {
+            dz.classList.remove('is-erro');
+            if (erro) erro.textContent = '';
+          }
+          /* Estado inicial da dropzone: "Arquivo recebido" (slot já preenchido no
+             servidor) ou vazio. Também usado quando o navegador limpa o campo
+             (reabrir o seletor e cancelar) ou quando o arquivo é recusado. */
+          var jaRecebido = dz.classList.contains('is-recebido');
+          function limparSelecao() {
+            dz.classList.remove('is-selecionado');
+            dz.classList.toggle('is-recebido', jaRecebido);
+            if (label) label.textContent = label.getAttribute('data-vazio') || label.textContent;
+            if (estado) estado.textContent = estado.getAttribute('data-vazio') || '';
+            if (dica) dica.textContent = dicaOriginal;
+          }
+          function refletir() {
+            limparErro();
+            var arquivo = input.files && input.files[0];
+            if (!arquivo) { limparSelecao(); return; }
+            if (!valido(arquivo.name)) {
+              input.value = '';
+              limparSelecao();
+              /* .xls (Excel antigo) onde só .csv e .xlsx valem: diz como converter. */
+              var xls = /\.xls$/i.test(arquivo.name) && aceitos.indexOf('.xls') < 0;
+              mostrarErro('Formato não aceito: envie um arquivo ' + aceitos.join(' ou ') + '.' +
+                (xls ? ' Abra o .xls no Excel e salve como .xlsx.' : ''));
+              return;
+            }
+            if (maxBytes && arquivo.size > maxBytes) {
+              input.value = '';
+              limparSelecao();
+              mostrarErro('Arquivo de ' + (arquivo.size / 1048576).toFixed(1).replace('.', ',') + ' MB: o limite é ' +
+                Math.round(maxBytes / 1048576) + ' MB. Nada foi enviado: exporte um arquivo menor e tente de novo.');
+              return;
+            }
+            dz.classList.add('is-selecionado');
+            dz.classList.remove('is-recebido');
+            if (estado) estado.textContent = 'Selecionado para envio';
+            if (label) label.textContent = arquivo.name;
+            if (dica && dica.getAttribute('data-selecionado')) dica.textContent = dica.getAttribute('data-selecionado');
+          }
+          input.addEventListener('change', refletir);
+          ['dragenter', 'dragover'].forEach(function (ev) {
+            dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add('is-drag'); });
+          });
+          dz.addEventListener('dragleave', function (e) { e.preventDefault(); dz.classList.remove('is-drag'); });
+          dz.addEventListener('drop', function (e) {
+            e.preventDefault();
+            dz.classList.remove('is-drag');
+            var arquivos = e.dataTransfer && e.dataTransfer.files;
+            if (!arquivos || !arquivos.length) return;
+            try { input.files = arquivos; } catch (_) { /* sem suporte: o clique continua funcionando */ }
+            refletir();
+          });
+          if (form) {
+            /* Envio demorado (form[data-envio-aguarde], tela de envio do cliente): com arquivo, o botão
+               fica ocupado ("Enviando…") e o [data-envio-andamento] mostra a frase de espera até a
+               próxima página. Solta na volta pelo histórico, se a navegação parar ou depois de um
+               prazo de reserva (a fila espera até 20 s e a leitura isolada até 120 s). */
+            var aguarde = form.hasAttribute('data-envio-aguarde');
+            var botao = form.querySelector('button[type="submit"]');
+            var andamento = form.querySelector('[data-envio-andamento]');
+            var rotuloBotao = botao ? botao.innerHTML : '';
+            var reserva = null;
+            var liberarEnvio = function () {
+              window.clearTimeout(reserva);
+              reserva = null;
+              if (botao) { botao.disabled = false; botao.removeAttribute('aria-busy'); botao.innerHTML = rotuloBotao; }
+              if (andamento) andamento.textContent = '';
+            };
+            if (aguarde) {
+              window.addEventListener('pageshow', function (ev) { if (ev.persisted) liberarEnvio(); });
+              if (window.navigation && typeof window.navigation.addEventListener === 'function') {
+                window.navigation.addEventListener('navigateerror', liberarEnvio);
+              }
+            }
+            form.addEventListener('submit', function (e) {
+              if (input.files && input.files.length) {
+                if (aguarde && !e.defaultPrevented) {
+                  /* O botão só é travado depois que o navegador montou o envio. */
+                  window.setTimeout(function () {
+                    if (!botao) return;
+                    botao.disabled = true;
+                    botao.setAttribute('aria-busy', 'true');
+                    botao.textContent = 'Enviando…';
+                  }, 0);
+                  if (andamento) andamento.textContent = andamento.getAttribute('data-envio-andamento') || '';
+                  window.clearTimeout(reserva);
+                  reserva = window.setTimeout(liberarEnvio, 200000);
+                }
+                return;
+              }
+              e.preventDefault();
+              /* O guarda de envio único (data-envio-unico) já marcou o formulário: como o envio
+                 parou aqui, a marca sai, e o próximo clique com arquivo não é descartado. */
+              delete form.dataset.enviado;
+              mostrarErro('Selecione um arquivo antes de enviar.');
+              input.focus();
+            });
+          }
+        });
+      })();
+
+      /* ---- Helper de Plotly na paleta do tema NEXO ----
+         Uso nos templates:
+           NEXO.plot('idDoDiv', [ {type:'bar', x:[...], y:[...]} ], { yaxis:{...} });
+         Verifica se o elemento e a lib existem antes de desenhar. */
+      window.NEXO = window.NEXO || {};
+      /* Respeita "reduzir movimento" do sistema nas animações dos gráficos. */
+      NEXO.reduzMovimento = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      /* A paleta usa o tema efetivo, inclusive no modo Sistema. */
+      NEXO.definirPaleta = function (tema) {
+        NEXO.tema = tema === 'light' ? 'light' : 'dark';
+        NEXO.colors = NEXO.tema === 'light' ? {
+          purple: '#7c3aed', purpleSoft: '#6d28d9', lilac: '#6d28d9', green: '#16a34a',
+          amber: '#d97706', red: '#dc2626', info: '#0284c7',
+          grid: 'rgba(45,27,94,0.10)', axis: 'rgba(45,27,94,0.30)',
+          text: '#4f4a66', textStrong: '#1b1630', textMax: '#1b1630', tooltip: 'rgba(255,255,255,0.98)',
+          tooltipBorder: 'rgba(109,40,217,0.45)', spike: 'rgba(109,40,217,0.55)', neutral: '#4f4a66',
+          amberText: '#92400e', amberLine: '#d97706', amberGuide: 'rgba(180,83,9,0.55)', amberSoft: '#92400e',
+          greenText: '#15803d', markerLine: 'rgba(255,255,255,0.95)', sliceLine: 'rgba(255,255,255,0.95)',
+          barEdge: 'rgba(27,22,48,0.28)', barEdgeStrong: 'rgba(27,22,48,0.32)',
+          barAmber: 'rgba(217,119,6,0.9)', barInfo: 'rgba(2,132,199,0.9)',
+          barPurple: 'rgba(124,58,237,0.9)', barGreen: 'rgba(22,163,74,0.9)',
+          infoFade: 'rgba(2,132,199,0)', infoFill: 'rgba(2,132,199,0.16)',
+          abcA: 'rgba(124,58,237,0.92)', abcB: 'rgba(124,58,237,0.62)', abcC: 'rgba(124,58,237,0.36)',
+          abcEdge: 'rgba(91,33,182,0.7)',
+          planBronze: 'rgba(180,83,9,0.85)', planPrata: 'rgba(100,116,139,0.85)', planOuro: 'rgba(202,138,4,0.85)'
+        } : {
+          purple: '#a855f7', purpleSoft: '#7c3aed', lilac: '#c4a0fb', green: '#22c55e',
+          amber: '#f59e0b', red: '#ef4444', info: '#38bdf8',
+          grid: 'rgba(255,255,255,0.07)', axis: 'rgba(255,255,255,0.12)',
+          text: '#aaa6c8', textStrong: '#ece9f8', textMax: '#ffffff', tooltip: 'rgba(17,13,32,0.96)',
+          tooltipBorder: 'rgba(196,160,251,0.55)', spike: 'rgba(196,160,251,0.6)', neutral: '#9aa0b7',
+          amberText: '#fbbf24', amberLine: '#fbbf24', amberGuide: 'rgba(251, 191, 36, 0.45)', amberSoft: '#fbd07a',
+          greenText: '#22c55e', markerLine: 'rgba(17,13,32,0.95)', sliceLine: 'rgba(17,13,32,0.92)',
+          barEdge: 'rgba(255,255,255,0.22)', barEdgeStrong: 'rgba(255,255,255,0.28)',
+          barAmber: 'rgba(245,158,11,0.9)', barInfo: 'rgba(56,189,248,0.9)',
+          barPurple: 'rgba(168,85,247,0.9)', barGreen: 'rgba(34,197,94,0.9)',
+          infoFade: 'rgba(56,189,248,0)', infoFill: 'rgba(56,189,248,0.24)',
+          abcA: 'rgba(168, 85, 247, 0.92)', abcB: 'rgba(168, 85, 247, 0.6)', abcC: 'rgba(168, 85, 247, 0.34)',
+          abcEdge: 'rgba(216, 194, 253, 0.55)',
+          planBronze: 'rgba(224,168,120,0.92)', planPrata: 'rgba(203,213,225,0.92)', planOuro: 'rgba(245,215,110,0.92)'
+        };
+        /* Cores oficiais da Curva ABC (consistentes com os badges do CSS). */
+        NEXO.abcColor = { A: NEXO.colors.green, B: NEXO.colors.amber, C: NEXO.colors.neutral };
+        /* Linha-guia do hover unificado: fina, pontilhada e lilás. Espessura
+           negativa elimina o contorno branco (espessura + 2) que o Plotly desenha. */
+        NEXO.spike = { spikecolor: NEXO.colors.spike, spikethickness: -2, spikedash: 'dot' };
+      };
+      NEXO.definirPaleta(document.documentElement.getAttribute('data-theme'));
+      /* A mesma função desenha os dados iniciais e atualiza apenas os gráficos.
+         O primeiro desenho pode ser animado. A troca de paleta usa os valores finais. */
+      NEXO.graficosDoTema = function (desenhar) {
+        window.addEventListener('nexo:tema', function () { desenhar(true); });
+        desenhar(false);
+      };
+      /* Fonte única do tema dos gráficos: grade pontilhada suave, eixos limpos,
+         barras com cantos arredondados, tooltip na superfície do tema com borda lilás
+         e legenda horizontal. Os eixos e a tooltip de cada gráfico se fundem ao tema
+         (não o substituem), então os ajustes locais continuam valendo. */
+      NEXO.plotlyLayout = function (extra) {
+        var c = NEXO.colors;
+        var eixo = {
+          gridcolor: c.grid, griddash: 'dot', zerolinecolor: c.axis, linecolor: c.axis,
+          tickfont: { color: c.text, size: 11 }, title: { font: { color: c.text, size: 11 } },
+          automargin: true, ticks: ''
+        };
+        var base = {
+          paper_bgcolor: 'rgba(0,0,0,0)',
+          plot_bgcolor: 'rgba(0,0,0,0)',
+          font: { family: 'Inter, system-ui, sans-serif', color: c.text, size: 12 },
+          margin: { l: 52, r: 18, t: 14, b: 42 },
+          xaxis: Object.assign({}, eixo, { showgrid: false, showline: true }),
+          yaxis: Object.assign({}, eixo, { zeroline: false }),
+          colorway: [c.purple, c.green, c.amber, c.info, c.red],
+          /* Números no padrão brasileiro em eixos, rótulos e tooltips: 1.234,56 */
+          separators: ',.',
+          barcornerradius: 7,
+          modebar: { bgcolor: 'rgba(0,0,0,0)', color: c.text, activecolor: c.lilac },
+          showlegend: false,
+          legend: { orientation: 'h', x: 0, y: 1.14, bgcolor: 'rgba(0,0,0,0)', font: { color: c.textStrong, size: 11.5 } },
+          hoverlabel: {
+            bgcolor: c.tooltip, bordercolor: c.tooltipBorder, align: 'left',
+            font: { family: 'Inter, system-ui, sans-serif', color: c.textStrong, size: 12.5 }
+          }
+        };
+        var mesclar = ['xaxis', 'yaxis', 'yaxis2', 'hoverlabel', 'legend', 'font'];
+        var saida = Object.assign({}, base, extra || {});
+        mesclar.forEach(function (chave) {
+          if (extra && extra[chave] && base[chave]) {
+            saida[chave] = Object.assign({}, base[chave], extra[chave]);
+            /* Um nível abaixo também: { font: { size } } não apaga a cor do tema. */
+            ['font', 'tickfont', 'title'].forEach(function (sub) {
+              var b = base[chave][sub], e = extra[chave][sub];
+              /* Título em texto puro ('R$') não é objeto: fica como veio. */
+              if (b && e && typeof b === 'object' && typeof e === 'object') {
+                saida[chave][sub] = Object.assign({}, b, e);
+              }
+            });
+          } else if (extra && extra[chave] && chave === 'yaxis2') {
+            saida[chave] = Object.assign({}, eixo, { showgrid: false }, extra[chave]);
+          }
+        });
+        return saida;
+      };
+      NEXO.plot = function (id, traces, layout, config) {
+        var el = document.getElementById(id);
+        if (!el || typeof Plotly === 'undefined') return;
+        /* Com os dois eixos travados, zoom/pan/reset não fazem nada: sem toolbar. */
+        var travado = !!(layout && layout.xaxis && layout.xaxis.fixedrange &&
+                         layout.yaxis && layout.yaxis.fixedrange);
+        var plotConfig = Object.assign({
+          /* Toolbar do Plotly só aparece no hover -> look limpo do Hélio preservado,
+             e o botão Reset (resetScale2d) destrava o zoom sem precisar F5. */
+          displayModeBar: travado ? false : 'hover',
+          displaylogo: false,
+          modeBarButtons: [['zoom2d', 'pan2d', 'resetScale2d']],
+          /* Double-click no fundo do gráfico também faz reset (default do Plotly,
+             agora explícito para não depender de override acidental). */
+          doubleClick: 'reset+autosize',
+          responsive: true,
+          scrollZoom: false,
+          editable: false
+        }, config || {});
+        /* A caixa recebe a altura do gráfico: com `responsive: true` o Plotly apaga
+           layout.height no primeiro resize (girar o celular, teclado, barra de
+           endereço) e passaria a usar a altura da caixa — que, sem isto, cairia
+           para a min-height enquanto o SVG continuava alto, por cima do conteúdo. */
+        if (layout && isFinite(layout.height) && layout.height > 0) el.style.height = layout.height + 'px';
+        var visual = NEXO.plotlyLayout(layout);
+        visual.uirevision = id + '-' + traces.length;
+        if (el.data && el._nexoTema !== NEXO.tema && visual.showlegend && Plotly.react) {
+          // Preserva as séries que a pessoa ocultou na legenda.
+          traces.forEach(function (serie, i) {
+            var anterior = el.data[i];
+            if (anterior && anterior.name === serie.name && anterior.visible === 'legendonly') {
+              serie.visible = 'legendonly';
+            }
+          });
+          Plotly.react(el, traces, visual, plotConfig);
+        } else {
+          // Recria o SVG dos números e barras. Uma animação de entrada ainda
+          // em andamento não deve repintar o texto com a paleta anterior.
+          window.clearTimeout(el._nexoEntrada);
+          Plotly.newPlot(el, traces, visual, plotConfig);
+        }
+        el._nexoTema = NEXO.tema;
+      };
+      NEXO.staticPlot = function (id, traces, layout) {
+        var staticLayout = Object.assign({}, layout || {}, { dragmode: false });
+        staticLayout.xaxis = Object.assign({}, staticLayout.xaxis || {}, { fixedrange: true });
+        staticLayout.yaxis = Object.assign({}, staticLayout.yaxis || {}, { fixedrange: true });
+        NEXO.plot(id, traces, staticLayout, {
+          staticPlot: true,
+          displayModeBar: false,
+          scrollZoom: false,
+          editable: false,
+          showTips: false
+        });
+      };
+
+      /* ---- Utilidades de apresentação ---- */
+      NEXO.fmtBRL = function (v) {
+        return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      };
+      /* Valor compacto para eixos estreitos: 25000 -> "25 mil", 1200000 -> "1,2 mi". */
+      NEXO.fmtCompacto = function (v) {
+        v = Number(v) || 0;
+        var a = Math.abs(v);
+        if (a >= 1e6) return (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi';
+        if (a >= 1e3) return (v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil';
+        return v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+      };
+      /* Quebra um nome longo em até `maxLinhas` linhas de ~`porLinha` caracteres
+         (nas palavras); só uma palavra maior que a linha recebe reticências. */
+      /* Largura de um texto na fonte efetiva (a que o navegador realmente usa:
+         Inter, ou a reserva do sistema quando a Inter não carregou). */
+      NEXO.larguraTexto = function (texto, fonte) {
+        var tela = NEXO._tela || (NEXO._tela = document.createElement('canvas'));
+        var ctx = tela.getContext && tela.getContext('2d');
+        if (!ctx) return String(texto).length * 6.5;
+        ctx.font = fonte;
+        return ctx.measureText(String(texto)).width;
+      };
+      /* Marcas "redondas" de 0 até o topo (passo 1, 2, 2,5 ou 5 × 10^k), com cerca
+         de `alvo` marcas: o eixo não depende da estimativa de largura do Plotly,
+         que com uma fonte mais larga que a Inter deixava rótulos sobrepostos. */
+      NEXO.marcasRedondas = function (topo, alvo) {
+        topo = Number(topo) || 0;
+        if (topo <= 0) return [0, 1];
+        var bruto = topo / Math.max(1, alvo);
+        var potencia = Math.pow(10, Math.floor(Math.log(bruto) / Math.LN10));
+        var fator = bruto / potencia;
+        var passo = (fator <= 1 ? 1 : fator <= 2 ? 2 : fator <= 2.5 ? 2.5 : fator <= 5 ? 5 : 10) * potencia;
+        var marcas = [];
+        for (var v = 0; v <= topo + passo * 0.001; v += passo) marcas.push(v);
+        return marcas;
+      };
+      NEXO.quebrarRotulo = function (texto, porLinha, maxLinhas) {
+        var linhas = [], atual = '';
+        String(texto).split(/\s+/).forEach(function (palavra) {
+          if (!atual) atual = palavra;
+          else if ((atual + ' ' + palavra).length <= porLinha) atual += ' ' + palavra;
+          else { linhas.push(atual); atual = palavra; }
+        });
+        if (atual) linhas.push(atual);
+        linhas = linhas.map(function (l) { return l.length > porLinha + 4 ? l.slice(0, porLinha + 3) + '…' : l; });
+        if (linhas.length > maxLinhas) {
+          linhas = linhas.slice(0, maxLinhas);
+          linhas[maxLinhas - 1] = linhas[maxLinhas - 1].replace(/…?$/, '…');
+        }
+        return linhas.join('<br>');
+      };
+      /* Alternativa textual do gráfico para leitores de tela (role="img" + resumo). */
+      NEXO.descrever = function (id, texto) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.setAttribute('role', 'img');
+        el.setAttribute('aria-label', texto);
+      };
+
+      /* ---- GRÁFICO DE PARETO da Curva ABC ----
+         data = { labels:[...], values:[...], classes:[...], acumulado:[...] }
+         Barras HORIZONTAIS: o nome do produto fica no eixo vertical, em até duas
+         linhas, sem rótulos diagonais nem cortes; o nome completo também vai na
+         tooltip. Em tela larga, o % acumulado é a linha âmbar (eixo superior,
+         0–100%, com a referência de 80% da classe A); em tela estreita ele é
+         escrito no fim de cada barra. Classe ABC no tom da barra e na tooltip. */
+      NEXO.plotParetoAbc = function (id, data) {
+        if (!data || !data.labels || !data.labels.length) return;
+        var el = document.getElementById(id);
+        if (!el) return;
+        var labels = data.labels.map(String);     /* já em ordem de ranking (desc) */
+        var values = data.values;
+        var classes = data.classes || [];
+        var acum = data.acumulado || [];
+        var n = labels.length;
+        var larguraCaixa = el.clientWidth || (el.parentElement && el.parentElement.clientWidth) || 600;
+        var estreito = larguraCaixa < 560;
+        /* O modo (estreito/largo) é reavaliado quando a caixa muda de largura (girar o
+           celular, redimensionar a janela): o gráfico é redesenhado no modo certo. */
+        el._nexoPareto = { data: data, estreito: estreito };
+        if (!el._nexoObservador) {
+          var temporizador = null;
+          var reavaliar = function () {
+            clearTimeout(temporizador);
+            temporizador = setTimeout(function () {
+              var atual = (el.clientWidth || (el.parentElement && el.parentElement.clientWidth) || 600) < 560;
+              if (el._nexoPareto && atual !== el._nexoPareto.estreito) NEXO.plotParetoAbc(id, el._nexoPareto.data);
+            }, 150);
+          };
+          if (window.ResizeObserver) {
+            el._nexoObservador = new ResizeObserver(reavaliar);
+            el._nexoObservador.observe(el);
+          } else {
+            window.addEventListener('resize', reavaliar);
+            el._nexoObservador = true;
+          }
+        }
+        var tom = { A: NEXO.colors.abcA, B: NEXO.colors.abcB, C: NEXO.colors.abcC };
+        var cores = classes.length ? classes.map(function (c) { return tom[c] || tom.A; }) : tom.A;
+        var custom = labels.map(function (t, i) { return [t, classes[i] || '', Number(acum[i] || 0)]; });
+        /* Até três linhas por nome (até 18 caracteres por linha no celular, 26 no
+           computador); só nomes maiores que isso recebem reticências, e o nome
+           completo continua na tooltip, na descrição acessível e na tabela ABC.
+           O orçamento do rótulo é ~40 % da largura do gráfico: com uma fonte mais
+           larga que a Inter (reserva do sistema) as linhas ficam mais curtas em vez
+           de o rótulo ser cortado pela margem. */
+        var tamanhoTick = estreito ? 10.5 : 11;
+        var mediaChar = NEXO.larguraTexto('Kit presente premium de café torrado especial 0123456789', tamanhoTick + 'px Inter, system-ui, sans-serif') / 56;
+        var orcamento = Math.max(96, larguraCaixa * (estreito ? 0.42 : 0.34));
+        var porLinha = Math.max(10, Math.min(estreito ? 18 : 26, Math.floor(orcamento / (mediaChar || 6.5))));
+        el.setAttribute('data-por-linha', porLinha);
+        var nomes = labels.map(function (t) { return NEXO.quebrarRotulo(t, porLinha, 3); });
+        /* As barras ficam em posições numéricas (0, 1, 2…): dois produtos cujo nome
+           quebrado coincida continuam sendo duas barras, e o nome vai só no rótulo. */
+        var pos = labels.map(function (_, i) { return i; });
+        var hoverBarra = '<b>%{customdata[0]}</b><br>Faturamento: <b>R$ %{x:,.2f}</b><br>Classe %{customdata[1]} · acumulado %{customdata[2]:.1f}%<extra></extra>';
+        var resumo = labels.slice(0, 3).map(function (t, i) {
+          return (i + 1) + 'º ' + t + ', R$ ' + NEXO.fmtBRL(values[i]) + (classes[i] ? ' (classe ' + classes[i] + ')' : '');
+        }).join('; ');
+        NEXO.descrever(id, 'Gráfico de Pareto da Curva ABC com ' + n + ' produtos: ' + resumo +
+                           '. Os valores completos estão na tabela de classificação ABC.');
+        var barras = {
+          type: 'bar', orientation: 'h', name: 'Faturamento',
+          x: values, y: pos, customdata: custom,
+          marker: { color: cores, line: { color: NEXO.colors.abcEdge, width: 1 } },
+          hovertemplate: hoverBarra
+        };
+        /* Eixo do faturamento com marcas redondas e compactas ("R$ 25 mil"), em
+           número proporcional à área útil (~1 a cada 90 px). */
+        var topo = Math.max.apply(null, values.map(function (v) { return Number(v) || 0; }).concat([0]));
+        var areaUtil = Math.max(80, larguraCaixa - orcamento - 40);
+        /* Altura por produto a partir das linhas reais do rótulo (line-height 1,3 do
+           Plotly) mais folga, para rótulos vizinhos de 3–4 linhas não se tocarem. */
+        var alturaPara = function (rotulos, margens) {
+          var linhasMax = Math.max.apply(null, rotulos.map(function (r) { return String(r).split('<br>').length; }).concat([1]));
+          return Math.max(300, n * (Math.ceil(linhasMax * tamanhoTick * 1.3) + 10) + margens);
+        };
+        var marcasLargo = NEXO.marcasRedondas(topo, Math.max(2, Math.min(6, Math.floor(areaUtil / 90))));
+        var layout = {
+          hovermode: 'closest', bargap: 0.32,
+          xaxis: { rangemode: 'tozero', fixedrange: true, automargin: true,
+                   tickmode: 'array', tickvals: marcasLargo,
+                   ticktext: marcasLargo.map(function (v, i) { return i ? 'R$ ' + NEXO.fmtCompacto(v) : '0'; }),
+                   tickfont: { size: 10.5, color: NEXO.colors.text } },
+          yaxis: { autorange: 'reversed', automargin: true, fixedrange: true,
+                   tickmode: 'array', tickvals: pos, ticktext: nomes,
+                   tickfont: { size: tamanhoTick, color: NEXO.colors.textStrong } }
+        };
+        if (estreito) {
+          /* No celular o % acumulado vai na última linha do rótulo (em âmbar, como a
+             linha do computador), não fora da barra: sobra largura para o nome e
+             para o eixo em vez de uma margem direita de 84 px. */
+          layout.yaxis.ticktext = nomes.map(function (nome, i) {
+            return nome + '<br><span style="color:' + NEXO.colors.amberText + '">' +
+                   Number(acum[i] || 0).toFixed(1).replace('.', ',') + '% acum.</span>';
+          });
+          /* Área útil de 100 a 200 px: só duas ou três marcas (o topo é a última),
+             para os rótulos do eixo não se sobreporem. */
+          var marcas = larguraCaixa < 420 ? [0, topo] : [0, topo / 2, topo];
+          layout.xaxis = Object.assign(layout.xaxis, {
+            tickvals: marcas, range: [0, topo > 0 ? topo * 1.06 : 1],
+            ticktext: marcas.map(function (v, i) { return i ? 'R$ ' + NEXO.fmtCompacto(v) : '0'; })
+          });
+          NEXO.plot(id, [barras], Object.assign(layout, {
+            height: alturaPara(layout.yaxis.ticktext, 60),
+            margin: { l: 8, r: 16, t: 10, b: 40 },
+            showlegend: false
+          }));
+          return;
+        }
+        NEXO.plot(id, [
+          barras,
+          {
+            type: 'scatter', mode: 'lines+markers', name: '% acumulado',
+            x: acum, y: pos, xaxis: 'x2',
+            line: { color: NEXO.colors.amberLine, width: 2.5, shape: 'spline', smoothing: 0.6 },
+            marker: { color: NEXO.colors.amberLine, size: 7, line: { color: NEXO.colors.markerLine, width: 2 } },
+            hovertemplate: '% acumulado: <b>%{x:.1f}%</b><extra></extra>'
+          }
+        ], Object.assign(layout, {
+          height: alturaPara(nomes, 170),
+          margin: { l: 8, r: 24, t: 54, b: 40 },
+          showlegend: true,
+          legend: { x: 0, y: 1.14, yanchor: 'bottom' },
+          /* Referência de 80% (fronteira da classe A) no eixo do acumulado. */
+          shapes: [{
+            type: 'line', xref: 'x2', x0: 80, x1: 80, yref: 'paper', y0: 0, y1: 1,
+            line: { color: NEXO.colors.amberGuide, width: 1, dash: 'dot' }
+          }],
+          xaxis2: {
+            overlaying: 'x', side: 'top', range: [0, 100], ticksuffix: '%', dtick: 20,
+            showgrid: false, zeroline: false, showline: false, fixedrange: true,
+            tickfont: { color: NEXO.colors.amberText, size: 10.5 }
+          }
+        }));
+      };
+
+      /* ---- Gráfico de LINHA temporal Vendas x Compras ----
+         data = { labels:[...], vendas:[...], compras:[...] }
+         Cores iguais às do comparativo da Visão Geral: Vendas em azul, Compras
+         em âmbar (par legível também para daltonismo vermelho-verde). */
+      NEXO.plotLinhaTemporal = function (id, data) {
+        if (!data || !data.labels || data.labels.length < 2) return;
+        var el = document.getElementById(id);
+        if (!el) return;
+        NEXO.descrever(id, 'Histórico comparativo de vendas e compras por período: ' + data.labels.map(function (rotulo, i) {
+          return rotulo + ': vendas R$ ' + NEXO.fmtBRL(data.vendas[i]) + ', compras R$ ' + NEXO.fmtBRL(data.compras[i]);
+        }).join('; ') + '.');
+        /* Eixo de categorias mostra todos os rótulos por padrão: com muitos períodos
+           num gráfico estreito (celular) eles se sobrepõem. Mostra um a cada `passo`
+           (~64 px por rótulo) e reavalia o passo quando a caixa muda de largura;
+           todos os pontos continuam na linha, na tooltip e na descrição. */
+        var distintos = new Set(data.labels).size;
+        var passoPara = function () {
+          var largura = el.clientWidth || (el.parentElement && el.parentElement.clientWidth) || 600;
+          var util = Math.max(120, largura - 82);
+          return Math.max(1, Math.ceil(distintos / Math.max(2, Math.floor(util / 64))));
+        };
+        var passo = passoPara();
+        if (!el._nexoObservador && window.ResizeObserver) {
+          var temporizador = null;
+          el._nexoObservador = new ResizeObserver(function () {
+            clearTimeout(temporizador);
+            temporizador = setTimeout(function () {
+              var novo = passoPara();
+              if (novo !== passo && window.Plotly && el.data) { passo = novo; Plotly.relayout(el, { 'xaxis.dtick': novo }); }
+            }, 150);
+          });
+          el._nexoObservador.observe(el);
+        }
+        /* Linhas suaves; só Vendas tem área, em degradê que some na base (duas
+           áreas sobrepostas virariam um cinza turvo). */
+        NEXO.plot(id, [
+          {
+            type: 'scatter', mode: 'lines+markers', name: 'Vendas',
+            x: data.labels, y: data.vendas,
+            line: { color: NEXO.colors.info, width: 2.5, shape: 'spline', smoothing: 0.7 },
+            marker: { size: 7, color: NEXO.colors.info, line: { color: NEXO.colors.markerLine, width: 2 } },
+            fill: 'tozeroy',
+            fillgradient: { type: 'vertical', colorscale: [[0, NEXO.colors.infoFade], [1, NEXO.colors.infoFill]] },
+            hovertemplate: '<b>Vendas</b>: R$ %{y:,.2f}<extra></extra>'
+          },
+          {
+            type: 'scatter', mode: 'lines+markers', name: 'Compras',
+            x: data.labels, y: data.compras,
+            line: { color: NEXO.colors.amber, width: 2.5, shape: 'spline', smoothing: 0.7 },
+            /* Losango: distingue Compras de Vendas também sem depender da cor. */
+            marker: { size: 8, symbol: 'diamond', color: NEXO.colors.amber, line: { color: NEXO.colors.markerLine, width: 2 } },
+            hovertemplate: '<b>Compras</b>: R$ %{y:,.2f}<extra></extra>'
+          }
+        ], {
+          showlegend: true,
+          hovermode: 'x unified',
+          legend: { y: 1.02, yanchor: 'bottom', font: { size: 12 } },
+          yaxis: { tickprefix: 'R$ ', tickformat: ',.0f', rangemode: 'tozero', fixedrange: true },
+          /* Folga nas pontas para os marcadores não colarem nas bordas. A conta usa
+             categorias distintas: duas quinzenas do mesmo mês repetem o rótulo. */
+          xaxis: Object.assign({
+            type: 'category', range: [-0.25, distintos - 0.75], tick0: 0, dtick: passo,
+            fixedrange: true, tickfont: { size: 12, color: NEXO.colors.text }, automargin: true
+          }, NEXO.spike),
+          height: 320, margin: { l: 64, r: 18, t: 36, b: 42 }
+        });
+      };
+    </script>
+
+    {% if current_user.is_authenticated and not bloqueio_termos %}
+    {# ---------------- Sininho: consulta leve (polling) a cada 30 s ----------------
+       Sem WebSocket: cada consulta é uma requisição curta à rota notificacoes.novas,
+       que passa pela mesma validação de sessão de qualquer página. Só consulta com a
+       aba visível; em erro ou 503, espera mais (até 5 min); com a sessão encerrada
+       (401 ou redirecionamento), para. #}
+    <div class="nexo-toast-wrap" id="nexoToasts" aria-live="polite" aria-atomic="true"
+         data-endpoint="{{ url_for('notificacoes.novas') }}" data-ultimo="{{ '' if notif_ultimo_id is none else (notif_ultimo_id | default(0)) }}"></div>
+    <script nonce="{{ csp_nonce }}">
+      (function () {
+        var wrap = document.getElementById('nexoToasts');
+        if (!wrap || !window.fetch) return;
+        var endpoint = wrap.getAttribute('data-endpoint');
+        // Vazio: o sininho não carregou nesta página. A primeira consulta só fixa o
+        // ponto de partida, sem alertas para as não lidas que já existiam.
+        var semPontoDePartida = wrap.getAttribute('data-ultimo') === '';
+        var ultimo = parseInt(wrap.getAttribute('data-ultimo') || '0', 10) || 0;
+        var INTERVALO = 30000, MINIMO = 5000, MAXIMO = 300000, AVISOS_POR_VEZ = 3;
+        var espera = INTERVALO, timer = null, emCurso = false, encerrado = false;
+        var ultimaConsulta = Date.now();
+
+        var badge = document.getElementById('bellBadge');
+        var list = document.getElementById('bellList');
+        var empty = document.getElementById('bellEmpty');
+        var foot = document.getElementById('bellFoot');
+
+        var ROTULO_PADRAO = { aberto: 'Aberto', resolvido: 'Resolvido', analise: 'Nova Análise' };
+
+        function escapeHtml(s) {
+          var d = document.createElement('div');
+          d.textContent = (s == null) ? '' : String(s);
+          return d.innerHTML;
+        }
+
+        function showToast(texto, link) {
+          var el = document.createElement('div');
+          el.className = 'nexo-toast';
+          el.innerHTML = '<span class="nt-icon"><i class="bi bi-bell-fill"></i></span>' +
+                         '<span class="nt-text">' + escapeHtml(texto) + '</span>';
+          // Só destino local do portal (defesa em profundidade: o servidor já gera o link).
+          if (link && /^\/(?![\/\\])/.test(String(link))) {
+            el.style.cursor = 'pointer';
+            el.addEventListener('click', function () { window.location.href = link; });
+          }
+          wrap.appendChild(el);
+          requestAnimationFrame(function () { el.classList.add('show'); });
+          window.setTimeout(function () {
+            el.classList.remove('show');
+            window.setTimeout(function () { el.remove(); }, 300);
+          }, 5000);
+        }
+
+        // A contagem vem do servidor a cada consulta (marcar como lida em outra aba
+        // também corrige o número aqui).
+        function atualizarContagem(count) {
+          if (!badge) return;
+          var anterior = parseInt(badge.getAttribute('data-count') || '0', 10) || 0;
+          badge.setAttribute('data-count', count);
+          badge.textContent = count < 100 ? count : '99+';
+          badge.style.display = count ? '' : 'none';
+          if (foot) foot.style.display = count ? '' : 'none';
+          var sino = document.getElementById('bellBtn');
+          if (sino) sino.setAttribute('aria-label', count ? 'Notificações (' + count + ' não lidas)' : 'Notificações');
+          if (count > anterior) {
+            badge.classList.remove('pulse');
+            void badge.offsetWidth;        // reinicia a animação
+            badge.classList.add('pulse');
+          }
+        }
+
+        // Injeta a notificação no topo do dropdown (com badge de status).
+        function inserirItem(n) {
+          if (!list) return;
+          var id = parseInt(n.id, 10);
+          if (!(id > 0) || list.querySelector('form[action="/notificacoes/' + id + '/abrir"]')) return;
+          var tipo = n.badge || 'aberto';
+          var rotulo = n.badge_rotulo || ROTULO_PADRAO[tipo] || 'Aberto';
+          // SEC-002: mesmo formulário POST + CSRF do item renderizado pelo servidor.
+          var form = document.createElement('form');
+          form.method = 'POST';
+          form.setAttribute('action', '/notificacoes/' + id + '/abrir');
+          form.className = 'bell-item-form';
+          var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+          var csrf = document.createElement('input');
+          csrf.type = 'hidden';
+          csrf.name = 'csrf_token';
+          csrf.value = csrfMeta ? csrfMeta.getAttribute('content') : '';
+          form.appendChild(csrf);
+          var a = document.createElement('button');
+          a.type = 'submit';
+          a.className = 'bell-item is-unread';
+          a.innerHTML = '<span class="bell-dot"></span><span class="bell-text">' +
+                        '<span class="nbadge nb-' + escapeHtml(tipo) + '">' + escapeHtml(rotulo) + '</span>' +
+                        '<span class="bell-msg">' + escapeHtml(n.texto) + '</span>' +
+                        '<small></small></span>';
+          // Horário já formatado em Brasília pelo servidor (o mesmo texto da
+          // página recarregada); o navegador não converte nada.
+          var hora = a.querySelector('small');
+          if (n.instante) {
+            var quando = document.createElement('time');
+            quando.setAttribute('datetime', n.instante);
+            if (n.hora_completa) quando.title = n.hora_completa;
+            quando.textContent = n.hora || '';
+            hora.appendChild(quando);
+          } else {
+            hora.textContent = n.hora || '';
+          }
+          form.appendChild(a);
+          var first = list.querySelector('.bell-item-form');
+          if (first) { list.insertBefore(form, first); } else { list.insertBefore(form, list.firstChild); }
+          if (empty) empty.style.display = 'none';
+          // mantém no máximo 5 itens visíveis
+          var items = list.querySelectorAll('.bell-item-form');
+          for (var i = items.length - 1; i >= 5; i--) { items[i].remove(); }
+        }
+
+        function aplicar(dados) {
+          var novas = Array.isArray(dados.novas) ? dados.novas : [];
+          for (var i = 0; i < novas.length; i++) inserirItem(novas[i]);
+          if (typeof dados.nao_lidas === 'number') atualizarContagem(dados.nao_lidas);
+          // Alerta visual (toast) clicável só das mais novas, para não empilhar avisos.
+          for (var j = Math.max(0, novas.length - AVISOS_POR_VEZ); !semPontoDePartida && j < novas.length; j++) {
+            showToast(novas[j].texto, novas[j].link);
+          }
+          semPontoDePartida = false;
+          var proximo = parseInt(dados.ultimo, 10);
+          if (proximo > ultimo) ultimo = proximo;
+        }
+
+        function agendar(ms) {
+          window.clearTimeout(timer);
+          timer = null;
+          if (encerrado || document.hidden) return;
+          timer = window.setTimeout(consultar, ms);
+        }
+
+        function encerrar() {
+          encerrado = true;
+          window.clearTimeout(timer);
+          timer = null;
+        }
+
+        function consultar() {
+          timer = null;
+          if (encerrado || emCurso || document.hidden) return;
+          emCurso = true;
+          ultimaConsulta = Date.now();
+          window.fetch(endpoint + '?desde=' + encodeURIComponent(ultimo), {
+            credentials: 'same-origin', cache: 'no-store', redirect: 'manual',
+            headers: { 'Accept': 'application/json' }
+          }).then(function (resposta) {
+            // Sessão encerrada (401) ou desviada para outra tela (primeiro acesso,
+            // termos, login): o polling para; a próxima navegação mostra o motivo.
+            if (resposta.status === 401 || resposta.type === 'opaqueredirect') { encerrar(); return null; }
+            var tipo = resposta.headers.get('Content-Type') || '';
+            if (resposta.ok && tipo.indexOf('application/json') === -1) { encerrar(); return null; }
+            if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
+            return resposta.json();
+          }).then(function (dados) {
+            if (!dados) return;
+            espera = INTERVALO;
+            aplicar(dados);
+          }).catch(function () {
+            // Servidor ou banco indisponível (503), limite (429) ou rede: espera mais.
+            espera = Math.min(espera * 2, MAXIMO);
+          }).then(function () {
+            emCurso = false;
+            agendar(espera);
+          });
+        }
+
+        document.addEventListener('visibilitychange', function () {
+          if (document.hidden) { window.clearTimeout(timer); timer = null; return; }
+          if (emCurso || encerrado) return;
+          // De volta à aba: consulta logo (respeitando o mínimo entre consultas e,
+          // depois de erro, a espera em curso).
+          var alvo = espera === INTERVALO ? MINIMO : espera;
+          agendar(Math.max(0, alvo - (Date.now() - ultimaConsulta)));
+        });
+
+        agendar(espera);
+      })();
+    </script>
+    {% endif %}
+
+    {% if current_user.is_authenticated and current_user.is_cliente and not bloqueio_termos %}
+    <script src="{{ url_for('static', filename='js/nexobot.js') }}" defer></script>
+    {% endif %}
+
+    {% if bloqueio_termos %}
+    {# O foco começa no modal, para o leitor de tela anunciar o título e a orientação. #}
+    <script nonce="{{ csp_nonce }}">
+      (function () {
+        var modal = document.getElementById('modalTermos');
+        if (modal) modal.focus();
+      })();
+    </script>
+    {# Regra da rolagem do aceite: a caixa e o botão do modal só liberam no fim de cada texto. #}
+    <script src="{{ url_for('static', filename='js/aceite-rolagem.js') }}" defer></script>
+    {% endif %}
+
+    {% if current_user.is_authenticated %}
+    <script src="{{ url_for('static', filename='js/nexo.js') }}" defer></script>
+    {% endif %}
+    {% block extra_js %}{% endblock %}
+    {% block extra_scripts %}{% endblock %}
+    {% block scripts %}{% endblock %}
+</body>
+</html>

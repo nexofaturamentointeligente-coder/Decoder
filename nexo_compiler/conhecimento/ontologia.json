@@ -1,0 +1,2923 @@
+{
+ "versao": "2026.12.07-6",
+ "observacao": "Ontologia comercial interna do NEXO Universal Compiler. Palavras normalizadas (minúsculas, sem acento). 'alvo': conceito que forma campo do ETL e admite abreviação gerada; 'neutro': qualificador que só vale onde a regra do campo permite; 'bloqueio': conceito que tira o título de qualquer campo que não o permita. Os synsets fixados viram lexico_bases.json por preparar_bases.py (ver ATRIBUICOES.md). 'situacoes_normais': palavras de situação de linha que não mudam o dinheiro (venda normal); só a conferência da coluna de situação as usa, nunca a leitura de títulos. 'bloqueio_por_combinacao': conceitos que, juntos, nomeiam a identidade de outro sujeito (o código do fornecedor nas compras): o título não forma campo e a coluna fica conhecida, não indeterminada. 'palavras_exatas': palavras que a correção ortográfica nunca produz (o finalizador e a finalizadora do pagamento, também com 's': 'finalizado' e 'finalisado', concluídos, não viram pagamento).",
+ "atomos": {
+  "RECEITA": {
+   "papel": "neutro",
+   "rotulo": "receita",
+   "pt": ["receita", "receitas"]
+  },
+  "IDENTIFICACAO": {
+   "papel": "neutro",
+   "rotulo": "identificação",
+   "pt": ["identificacao", "identificacoes"],
+   "es": ["identificacion", "identificaciones"]
+  },
+  "COMERCIAL": {
+   "papel": "neutro",
+   "rotulo": "comercial",
+   "pt": ["comercial", "comerciais"],
+   "en": ["commercial"],
+   "es": ["comercial", "comerciales"]
+  },
+  "CODIGO": {
+   "papel": "alvo",
+   "rotulo": "código",
+   "pt": [
+    "codigo",
+    "codigos",
+    "identificador",
+    "identificadores",
+    "referencia",
+    "referencias"
+   ],
+   "en": [
+    "code",
+    "codes",
+    "identifier",
+    "identifiers",
+    "id",
+    "sku",
+    "ean",
+    "gtin",
+    "upc",
+    "barcode",
+    "reference",
+    "plu"
+   ],
+   "es": [
+    "codigo",
+    "codigos",
+    "identificador",
+    "referencia"
+   ],
+   "abrev": [
+    "cod",
+    "codig",
+    "ref",
+    "id",
+    "sku",
+    "ean",
+    "gtin",
+    "plu"
+   ],
+   "wordnet": [
+    {
+     "synset": "07270601-n"
+    }
+   ]
+  },
+  "PRODUTO": {
+   "papel": "alvo",
+   "rotulo": "produto",
+   "pt": [
+    "produto",
+    "produtos",
+    "artigo",
+    "artigos",
+    "mercadoria",
+    "mercadorias",
+    "item",
+    "itens"
+   ],
+   "en": [
+    "product",
+    "products",
+    "item",
+    "items",
+    "article",
+    "articles",
+    "merchandise",
+    "goods",
+    "ware",
+    "wares",
+    "commodity",
+    "commodities"
+   ],
+   "es": [
+    "producto",
+    "productos",
+    "articulo",
+    "articulos",
+    "mercancia",
+    "mercancias",
+    "mercaderia",
+    "mercaderias"
+   ],
+   "abrev": [
+    "prod",
+    "merc",
+    "mc"
+   ],
+   "wordnet": [
+    {
+     "synset": "03748886-n"
+    },
+    {
+     "synset": "02745091-n"
+    },
+    {
+     "synset": "03076708-n",
+     "excluir": [
+      "Bens",
+      "bem",
+      "fazenda",
+      "good"
+     ]
+    },
+    {
+     "synset": "06482401-n",
+     "excluir": [
+      "point"
+     ]
+    }
+   ],
+   "ontopt": [
+    {
+     "synset": "21507-n",
+     "excluir": [
+      "bem",
+      "bens",
+      "fazenda"
+     ]
+    }
+   ]
+  },
+  "NOME": {
+   "papel": "alvo",
+   "rotulo": "nome",
+   "pt": [
+    "nome",
+    "nomes",
+    "denominacao"
+   ],
+   "en": [
+    "name",
+    "names",
+    "designation",
+    "denomination",
+    "appellation"
+   ],
+   "es": [
+    "nombre",
+    "nombres",
+    "denominacion"
+   ],
+   "abrev": [
+    "nm"
+   ],
+   "multi": [
+    "nome identificador"
+   ],
+   "wordnet": [
+    {
+     "synset": "06338908-n",
+     "excluir": [
+      "antenome",
+      "nome de batismo",
+      "nome próprio",
+      "prenome",
+      "primeiro nome",
+      "título",
+      "appellative"
+     ]
+    }
+   ]
+  },
+  "DESCRICAO": {
+   "papel": "alvo",
+   "rotulo": "descrição",
+   "pt": [
+    "descricao",
+    "descricoes",
+    "descritivo",
+    "designacao",
+    "designacoes"
+   ],
+   "en": [
+    "description",
+    "descriptions"
+   ],
+   "es": [
+    "descripcion",
+    "descripciones",
+    "designacion"
+   ],
+   "abrev": [
+    "descr",
+    "descri",
+    "ds"
+   ],
+   "wordnet": [
+    {
+     "synset": "06724763-n"
+    }
+   ]
+  },
+  "QUANTIDADE": {
+   "papel": "alvo",
+   "rotulo": "quantidade",
+   "pt": [
+    "quantidade",
+    "quantidades",
+    "quantitativo",
+    "unidades",
+    "pecas"
+   ],
+   "en": [
+    "quantity",
+    "quantities",
+    "units",
+    "pieces"
+   ],
+   "es": [
+    "cantidad",
+    "cantidades",
+    "unidades",
+    "piezas"
+   ],
+   "abrev": [
+    "qtd",
+    "qtde",
+    "qtdes",
+    "qtds",
+    "qde",
+    "qt",
+    "qtdd",
+    "qtdade",
+    "quant",
+    "quantid",
+    "qty",
+    "qnt",
+    "qtty",
+    "cant",
+    "pcs"
+   ],
+   "wordnet": [
+    {
+     "synset": "00033615-n",
+     "excluir": [
+      "medida",
+      "quantia",
+      "amount",
+      "measure"
+     ]
+    }
+   ]
+  },
+  "UNITARIO": {
+   "papel": "alvo",
+   "rotulo": "unitário",
+   "pt": [
+    "unitario",
+    "unitaria",
+    "unitarios",
+    "unitarias",
+    "unidade",
+    "unid"
+   ],
+   "en": [
+    "unit",
+    "unitary",
+    "each"
+   ],
+   "es": [
+    "unitario",
+    "unitaria",
+    "unidad"
+   ],
+   "abrev": [
+    "unit",
+    "unid",
+    "un",
+    "und",
+    "unt"
+   ]
+  },
+  "PRECO": {
+   "papel": "alvo",
+   "rotulo": "preço",
+   "pt": [
+    "preco",
+    "precos"
+   ],
+   "en": [
+    "price",
+    "prices"
+   ],
+   "es": [
+    "precio",
+    "precios"
+   ],
+   "abrev": [
+    "prc",
+    "prec"
+   ],
+   "wordnet": [
+    {
+     "synset": "13303315-n",
+     "excluir": [
+      "custo",
+      "damage",
+      "terms"
+     ]
+    }
+   ]
+  },
+  "VALOR": {
+   "papel": "alvo",
+   "rotulo": "valor",
+   "pt": [
+    "valor",
+    "valores"
+   ],
+   "en": [
+    "value",
+    "values"
+   ],
+   "es": [
+    "valor",
+    "valores"
+   ],
+   "abrev": [
+    "vlr",
+    "vl",
+    "vr",
+    "val",
+    "vlrs"
+   ],
+   "wordnet": [
+    {
+     "synset": "13413493-n",
+     "excluir": [
+      "valor economico",
+      "economic value"
+     ]
+    }
+   ]
+  },
+  "TOTAL": {
+   "papel": "alvo",
+   "rotulo": "total",
+   "pt": [
+    "total",
+    "totais",
+    "montante",
+    "montantes",
+    "soma",
+    "totalidade",
+    "totalizado"
+   ],
+   "en": [
+    "total",
+    "totals",
+    "amount",
+    "amounts",
+    "sum",
+    "totality",
+    "aggregate"
+   ],
+   "es": [
+    "total",
+    "totales",
+    "importe",
+    "importes",
+    "monto",
+    "montos",
+    "suma"
+   ],
+   "abrev": [
+    "tot",
+    "totl",
+    "mnt"
+   ],
+   "wordnet": [
+    {
+     "synset": "05861067-n",
+     "excluir": [
+      "número",
+      "totalizar"
+     ]
+    },
+    {
+     "synset": "04353803-n"
+    },
+    {
+     "synset": "13331198-n",
+     "excluir": [
+      "custo"
+     ]
+    }
+   ],
+   "ontopt": [
+    {
+     "synset": "22842-n",
+     "excluir": [
+      "numerário",
+      "verba",
+      "dotação"
+     ]
+    },
+    {
+     "synset": "22621-n",
+     "excluir": [
+      "quantidade"
+     ]
+    }
+   ]
+  },
+  "VENDA": {
+   "papel": "alvo",
+   "rotulo": "venda",
+   "pt": [
+    "venda",
+    "vendas",
+    "vendido",
+    "vendida",
+    "vendidos",
+    "vendidas",
+    "vender",
+    "comercializado",
+    "comercializada",
+    "comercializados",
+    "comercializadas"
+   ],
+   "en": [
+    "sale",
+    "sales",
+    "sold",
+    "selling",
+    "sell",
+    "vend"
+   ],
+   "es": [
+    "venta",
+    "ventas",
+    "vendido",
+    "vendida",
+    "vendidos",
+    "vendidas",
+    "vender"
+   ],
+   "abrev": [
+    "vend",
+    "vda",
+    "vdas",
+    "vds",
+    "vnd",
+    "vd"
+   ],
+   "wordnet": [
+    {
+     "synset": "01114824-n"
+    },
+    {
+     "synset": "01117541-n"
+    },
+    {
+     "synset": "01113068-n",
+     "excluir": [
+      "marketing",
+      "merchandising"
+     ]
+    },
+    {
+     "synset": "02242464-v"
+    },
+    {
+     "synset": "02302817-v",
+     "excluir": [
+      "chatinar",
+      "mercadejar",
+      "traficar",
+      "hawk",
+      "huckster",
+      "monger",
+      "peddle",
+      "pitch"
+     ]
+    }
+   ]
+  },
+  "FATURAMENTO": {
+   "papel": "alvo",
+   "rotulo": "faturamento",
+   "pt": [
+    "faturamento",
+    "faturado",
+    "faturada",
+    "faturados",
+    "faturadas",
+    "arrecadado",
+    "arrecadacao"
+   ],
+   "en": [
+    "revenue",
+    "revenues"
+   ],
+   "es": [
+    "facturacion",
+    "facturado",
+    "facturada",
+    "ingresos"
+   ],
+   "abrev": [
+    "fat",
+    "fatur"
+   ],
+   "wordnet": [
+    {
+     "synset": "13256691-n",
+     "excluir": [
+      "rendimento",
+      "retorno",
+      "gross",
+      "receipts"
+     ]
+    }
+   ]
+  },
+  "COMPRA": {
+   "papel": "alvo",
+   "rotulo": "compra",
+   "pt": [
+    "compra",
+    "compras",
+    "comprado",
+    "comprada",
+    "comprados",
+    "compradas",
+    "comprar",
+    "aquisicao",
+    "aquisicoes",
+    "adquirido",
+    "adquirida",
+    "adquiridos",
+    "adquiridas",
+    "adquirir",
+    "aprovisionamento"
+   ],
+   "multi": [
+    "operacao de compra",
+    "operacion de compra"
+   ],
+   "en": [
+    "purchase",
+    "purchases",
+    "purchased",
+    "purchasing",
+    "buy",
+    "bought",
+    "buying",
+    "procurement"
+   ],
+   "es": [
+    "compra",
+    "compras",
+    "comprado",
+    "comprada",
+    "adquisicion",
+    "adquisiciones",
+    "adquirido",
+    "adquirida"
+   ],
+   "abrev": [],
+   "wordnet": [
+    {
+     "synset": "00079018-n"
+    },
+    {
+     "synset": "13253612-n"
+    },
+    {
+     "synset": "00081572-n",
+     "excluir": [
+      "gestão de compras"
+     ]
+    },
+    {
+     "synset": "00083729-n",
+     "excluir": [
+      "obtenção",
+      "procural",
+      "procurance"
+     ]
+    },
+    {
+     "synset": "02207206-v",
+     "excluir": [
+      "atingir",
+      "obter"
+     ]
+    }
+   ],
+   "ontopt": [
+    {
+     "synset": "22291-n",
+     "excluir": [
+      "coisacomprada"
+     ]
+    }
+   ]
+  },
+  "CUSTO": {
+   "papel": "alvo",
+   "rotulo": "custo",
+   "pt": [
+    "custo",
+    "custos",
+    "cmv",
+    "cpv"
+   ],
+   "en": [
+    "cost",
+    "costs",
+    "cogs"
+   ],
+   "es": [
+    "costo",
+    "costos",
+    "coste",
+    "costes"
+   ],
+   "abrev": [
+    "cst"
+   ],
+   "wordnet": [
+    {
+     "synset": "13275847-n",
+     "excluir": [
+      "gastos",
+      "preço"
+     ]
+    }
+   ]
+  },
+  "FORNECEDOR": {
+   "papel": "alvo",
+   "rotulo": "fornecedor",
+   "pt": [
+    "fornecedor",
+    "fornecedores",
+    "provedor",
+    "provedores",
+    "abastecedor",
+    "emitente",
+    "emitentes"
+   ],
+   "en": [
+    "supplier",
+    "suppliers",
+    "vendor",
+    "vendors",
+    "provider",
+    "providers"
+   ],
+   "es": [
+    "proveedor",
+    "proveedores"
+   ],
+   "abrev": [
+    "forn",
+    "fornec",
+    "fornc",
+    "for"
+   ],
+   "wordnet": [
+    {
+     "synset": "10677271-n"
+    },
+    {
+     "synset": "10577284-n",
+     "excluir": [
+      "comerciante",
+      "vendedor",
+      "marketer",
+      "seller",
+      "trafficker",
+      "vender"
+     ]
+    }
+   ],
+   "ontopt": [
+    {
+     "synset": "25036-n"
+    },
+    {
+     "synset": "26071-n",
+     "excluir": [
+      "provisor"
+     ]
+    }
+   ]
+  },
+  "RAZAO_SOCIAL": {
+   "papel": "alvo",
+   "rotulo": "razão social",
+   "multi": [
+    "razao social"
+   ]
+  },
+  "ESTOQUE": {
+   "papel": "alvo",
+   "rotulo": "estoque",
+   "pt": [
+    "estoque",
+    "estoques",
+    "existencia",
+    "existencias",
+    "inventario"
+   ],
+   "en": [
+    "stock",
+    "stocks",
+    "inventory",
+    "onhand"
+   ],
+   "es": [
+    "existencia",
+    "existencias",
+    "inventario",
+    "stock"
+   ],
+   "abrev": [
+    "estq",
+    "stq"
+   ],
+   "multi": [
+    "on hand"
+   ],
+   "wordnet": [
+    {
+     "synset": "04321534-n"
+    },
+    {
+     "synset": "13367070-n",
+     "excluir": [
+      "fund",
+      "store"
+     ]
+    }
+   ]
+  },
+  "DATA": {
+   "papel": "alvo",
+   "rotulo": "data",
+   "pt": [
+    "data",
+    "datas"
+   ],
+   "en": [
+    "date",
+    "dates"
+   ],
+   "es": [
+    "fecha",
+    "fechas"
+   ],
+   "abrev": [
+    "dt",
+    "dta"
+   ],
+   "wordnet": [
+    {
+     "synset": "15159819-n"
+    }
+   ]
+  },
+  "NOTA": {
+   "papel": "alvo",
+   "rotulo": "nota fiscal",
+   "pt": [
+    "nota",
+    "notas",
+    "nf",
+    "nfe",
+    "nfs",
+    "nfce",
+    "fatura",
+    "faturas",
+    "factura",
+    "facturas"
+   ],
+   "en": [
+    "invoice",
+    "invoices"
+   ],
+   "es": [
+    "factura",
+    "facturas"
+   ],
+   "abrev": [
+    "nf",
+    "nfe"
+   ],
+   "multi": [
+    "nota fiscal"
+   ],
+   "wordnet": [
+    {
+     "synset": "06516955-n",
+     "excluir": [
+      "conta",
+      "contas",
+      "account",
+      "bill"
+     ]
+    }
+   ]
+  },
+  "LIQUIDO": {
+   "papel": "alvo",
+   "rotulo": "líquido",
+   "pt": [
+    "liquido",
+    "liquida",
+    "liquidos",
+    "liquidas"
+   ],
+   "en": [
+    "net"
+   ],
+   "es": [
+    "neto",
+    "neta",
+    "netos",
+    "netas"
+   ],
+   "abrev": [
+    "liq"
+   ]
+  },
+  "SITUACAO": {
+   "papel": "alvo",
+   "rotulo": "situação",
+   "pt": [
+    "situacao",
+    "status",
+    "estado"
+   ],
+   "en": [
+    "status",
+    "state"
+   ],
+   "es": [
+    "estado",
+    "situacion",
+    "estatus"
+   ],
+   "abrev": [
+    "sit"
+   ],
+   "wordnet": [
+    {
+     "synset": "13920835-n",
+     "excluir": [
+      "Estado",
+      "condição",
+      "condition"
+     ]
+    }
+   ]
+  },
+  "OPERACAO": {
+   "papel": "alvo",
+   "rotulo": "operação",
+   "pt": [
+    "operacao",
+    "operacoes",
+    "movimento",
+    "movimentacao",
+    "natureza",
+    "transacao",
+    "tipo"
+   ],
+   "en": [
+    "operation",
+    "transaction",
+    "movement",
+    "type"
+   ],
+   "es": [
+    "operacion",
+    "transaccion",
+    "movimiento",
+    "tipo"
+   ],
+   "abrev": [
+    "oper",
+    "mov"
+   ]
+  },
+  "BARRAS": {
+   "papel": "neutro",
+   "pt": [
+    "barras",
+    "barra"
+   ],
+   "es": [
+    "barras"
+   ]
+  },
+  "INTERNO": {
+   "papel": "neutro",
+   "pt": [
+    "interno",
+    "interna",
+    "externo",
+    "externa",
+    "alternativo",
+    "alternativa",
+    "auxiliar",
+    "principal",
+    "original"
+   ],
+   "en": [
+    "internal",
+    "external",
+    "alternative",
+    "main"
+   ],
+   "es": [
+    "interno",
+    "externo",
+    "alternativo"
+   ]
+  },
+  "COMPLETO": {
+   "papel": "neutro",
+   "pt": [
+    "completo",
+    "completa",
+    "resumido",
+    "resumida",
+    "reduzido",
+    "reduzida",
+    "curto",
+    "curta",
+    "longo",
+    "longa"
+   ],
+   "en": [
+    "full",
+    "short",
+    "long"
+   ],
+   "es": [
+    "completo",
+    "completa",
+    "corto",
+    "corta",
+    "larga"
+   ]
+  },
+  "ATUAL": {
+   "papel": "neutro",
+   "pt": [
+    "atual",
+    "atuais"
+   ],
+   "en": [
+    "current"
+   ],
+   "es": [
+    "actual",
+    "actuales"
+   ]
+  },
+  "DISPONIVEL": {
+   "papel": "neutro",
+   "pt": [
+    "disponivel",
+    "disponiveis"
+   ],
+   "en": [
+    "available"
+   ],
+   "es": [
+    "disponible",
+    "disponibles"
+   ]
+  },
+  "FINAL": {
+   "papel": "neutro",
+   "pt": [
+    "final",
+    "finais"
+   ],
+   "en": [
+    "ending",
+    "closing"
+   ],
+   "es": [
+    "cierre"
+   ]
+  },
+  "FISICO": {
+   "papel": "neutro",
+   "pt": [
+    "fisico",
+    "fisica",
+    "contabil",
+    "fiscal",
+    "fiscais"
+   ],
+   "en": [
+    "physical"
+   ],
+   "es": [
+    "fisico",
+    "fisica",
+    "contable"
+   ]
+  },
+  "EMISSAO": {
+   "papel": "neutro",
+   "pt": [
+    "emissao",
+    "emitido",
+    "emitida"
+   ],
+   "en": [
+    "issue",
+    "issued"
+   ],
+   "es": [
+    "emision",
+    "emitido",
+    "emitida"
+   ]
+  },
+  "ENTRADA": {
+   "papel": "neutro",
+   "pt": [
+    "entrada",
+    "entradas",
+    "recebimento",
+    "recebido",
+    "recebida",
+    "recebidos",
+    "recebidas"
+   ],
+   "en": [
+    "received",
+    "receiving"
+   ],
+   "es": [
+    "recepcion",
+    "recibido",
+    "recibida",
+    "ingreso"
+   ]
+  },
+  "LANCAMENTO": {
+   "papel": "neutro",
+   "pt": [
+    "lancamento",
+    "lancamentos",
+    "registro",
+    "registros",
+    "historico",
+    "historicos"
+   ],
+   "en": [
+    "record",
+    "posting",
+    "entry"
+   ],
+   "es": [
+    "registro",
+    "asiento"
+   ]
+  },
+  "BRUTO": {
+   "papel": "neutro",
+   "pt": [
+    "bruto",
+    "bruta",
+    "brutos",
+    "brutas"
+   ],
+   "en": [
+    "gross"
+   ],
+   "es": [
+    "bruto",
+    "bruta"
+   ]
+  },
+  "MEDIO": {
+   "papel": "neutro",
+   "pt": [
+    "medio",
+    "media",
+    "medios",
+    "medias"
+   ],
+   "en": [
+    "average",
+    "avg",
+    "mean"
+   ],
+   "es": [
+    "promedio",
+    "medio",
+    "media"
+   ]
+  },
+  "SALDO": {
+   "papel": "neutro",
+   "pt": [
+    "saldo",
+    "saldos"
+   ],
+   "en": [
+    "balance"
+   ],
+   "es": [
+    "saldo"
+   ]
+  },
+  "PESO": {
+   "papel": "neutro",
+   "pt": [
+    "peso",
+    "pesos",
+    "kg",
+    "kilos",
+    "quilos",
+    "gramas",
+    "litros"
+   ],
+   "en": [
+    "weight",
+    "kg",
+    "lbs"
+   ],
+   "es": [
+    "peso",
+    "kilos",
+    "kg"
+   ]
+  },
+  "PERIODO": {
+   "papel": "neutro",
+   "pt": [
+    "periodo",
+    "periodos",
+    "mes",
+    "meses",
+    "mensal",
+    "ano",
+    "anos",
+    "anual",
+    "dia",
+    "diario",
+    "diaria",
+    "semana",
+    "semanal"
+   ],
+   "en": [
+    "period",
+    "month",
+    "monthly",
+    "year",
+    "yearly",
+    "annual",
+    "day",
+    "daily",
+    "week",
+    "weekly"
+   ],
+   "es": [
+    "periodo",
+    "mes",
+    "mensual",
+    "ano",
+    "anual",
+    "dia",
+    "diario",
+    "semana",
+    "semanal"
+   ]
+  },
+  "DESCONTO": {
+   "papel": "bloqueio",
+   "rotulo": "desconto",
+   "pt": [
+    "desconto",
+    "descontos",
+    "abatimento",
+    "abatimentos",
+    "disconto"
+   ],
+   "en": [
+    "discount",
+    "discounts",
+    "rebate",
+    "rebates"
+   ],
+   "es": [
+    "descuento",
+    "descuentos",
+    "rebaja",
+    "rebajas"
+   ],
+   "abrev": [
+    "dto",
+    "dsct",
+    "desct"
+   ],
+   "wordnet": [
+    {
+     "synset": "00362103-n",
+     "excluir": [
+      "deduction",
+      "price reduction"
+     ]
+    },
+    {
+     "synset": "13274597-n",
+     "excluir": [
+      "deduction"
+     ]
+    },
+    {
+     "synset": "13282275-n"
+    }
+   ],
+   "ontopt": [
+    {
+     "synset": "25193-n"
+    }
+   ]
+  },
+  "DEVOLUCAO": {
+   "papel": "bloqueio",
+   "rotulo": "devolução",
+   "pt": [
+    "devolucao",
+    "devolucoes",
+    "devolvido",
+    "devolvida",
+    "devolvidos",
+    "devolvidas",
+    "reembolso",
+    "reembolsos",
+    "reembolsado",
+    "reembolsada",
+    "reembolsados",
+    "reembolsadas"
+   ],
+   "en": [
+    "return",
+    "returns",
+    "returned",
+    "refund",
+    "refunds",
+    "refunded"
+   ],
+   "es": [
+    "devolucion",
+    "devoluciones",
+    "devuelto",
+    "devuelta",
+    "devueltos",
+    "devueltas",
+    "reembolso",
+    "reembolsado",
+    "reembolsada"
+   ],
+   "abrev": [
+    "devol",
+    "dev"
+   ],
+   "ontopt": [
+    {
+     "synset": "26610-n",
+     "excluir": [
+      "reposição",
+      "recondução",
+      "reenvio"
+     ]
+    }
+   ]
+  },
+  "CANCELAMENTO": {
+   "papel": "bloqueio",
+   "rotulo": "cancelamento",
+   "pt": [
+    "cancelamento",
+    "cancelamentos",
+    "cancelado",
+    "cancelada",
+    "cancelados",
+    "canceladas",
+    "cancelacao",
+    "canceladura",
+    "anulacao",
+    "anulamento",
+    "anulado",
+    "anulada",
+    "estorno",
+    "estornos",
+    "estornado",
+    "estornada",
+    "inutilizado",
+    "inutilizada",
+    "anulacoes"
+   ],
+   "en": [
+    "cancellation",
+    "cancellations",
+    "cancelled",
+    "canceled",
+    "cancel",
+    "void",
+    "voided",
+    "annulment",
+    "annulled",
+    "annul",
+    "reversed",
+    "reversal"
+   ],
+   "es": [
+    "cancelacion",
+    "cancelado",
+    "cancelada",
+    "anulacion",
+    "anulado",
+    "anulada"
+   ],
+   "abrev": [
+    "canc",
+    "cancel"
+   ],
+   "wordnet": [
+    {
+     "synset": "00232386-n"
+    },
+    {
+     "synset": "00231887-n",
+     "excluir": [
+      "ab-rogação",
+      "abrogation",
+      "repeal"
+     ]
+    },
+    {
+     "synset": "00232604-n",
+     "excluir": [
+      "write-off"
+     ]
+    }
+   ],
+   "ontopt": [
+    {
+     "synset": "28966-n"
+    }
+   ]
+  },
+  "BONIFICACAO": {
+   "papel": "bloqueio",
+   "rotulo": "bonificação",
+   "pt": [
+    "bonificacao",
+    "bonificacoes",
+    "bonificado",
+    "bonificada",
+    "bonificados",
+    "bonificadas",
+    "brinde",
+    "brindes"
+   ],
+   "en": [
+    "bonus",
+    "free",
+    "freebie",
+    "giveaway"
+   ],
+   "es": [
+    "bonificacion",
+    "bonificado",
+    "bonificada",
+    "regalo"
+   ],
+   "abrev": [
+    "bonif"
+   ]
+  },
+  "TROCA": {
+   "papel": "bloqueio",
+   "rotulo": "troca",
+   "pt": [
+    "troca",
+    "trocas",
+    "trocado",
+    "trocada"
+   ],
+   "en": [
+    "exchange",
+    "exchanged",
+    "swap"
+   ],
+   "es": [
+    "cambio",
+    "cambios"
+   ]
+  },
+  "PERCENTUAL": {
+   "papel": "bloqueio",
+   "rotulo": "percentual",
+   "pt": [
+    "percentual",
+    "percentuais",
+    "percentagem",
+    "porcentagem",
+    "porcento"
+   ],
+   "en": [
+    "percent",
+    "percentage"
+   ],
+   "es": [
+    "porcentaje",
+    "porciento"
+   ],
+   "abrev": [
+    "perc",
+    "pct"
+   ]
+  },
+  "MINIMO": {
+   "papel": "bloqueio",
+   "rotulo": "mínimo",
+   "pt": [
+    "minimo",
+    "minima",
+    "minimos",
+    "minimas"
+   ],
+   "en": [
+    "minimum"
+   ],
+   "es": [
+    "minimo",
+    "minima"
+   ],
+   "abrev": [
+    "min"
+   ]
+  },
+  "MAXIMO": {
+   "papel": "bloqueio",
+   "rotulo": "máximo",
+   "pt": [
+    "maximo",
+    "maxima",
+    "maximos",
+    "maximas"
+   ],
+   "en": [
+    "maximum"
+   ],
+   "es": [
+    "maximo",
+    "maxima"
+   ],
+   "abrev": [
+    "max"
+   ]
+  },
+  "MARGEM": {
+   "papel": "bloqueio",
+   "rotulo": "margem",
+   "pt": [
+    "margem",
+    "margens",
+    "markup"
+   ],
+   "en": [
+    "margin",
+    "margins",
+    "markup"
+   ],
+   "es": [
+    "margen",
+    "margenes"
+   ],
+   "abrev": [
+    "mkp",
+    "mrg"
+   ]
+  },
+  "LUCRO": {
+   "papel": "bloqueio",
+   "rotulo": "lucro",
+   "pt": [
+    "lucro",
+    "lucros",
+    "lucratividade",
+    "rentabilidade",
+    "ganho",
+    "ganhos"
+   ],
+   "en": [
+    "profit",
+    "profits",
+    "earnings",
+    "gain",
+    "gains"
+   ],
+   "es": [
+    "beneficio",
+    "beneficios",
+    "ganancia",
+    "ganancias",
+    "utilidad",
+    "utilidades"
+   ]
+  },
+  "IMPOSTO": {
+   "papel": "bloqueio",
+   "rotulo": "imposto",
+   "pt": [
+    "imposto",
+    "impostos",
+    "tributo",
+    "tributos",
+    "icms",
+    "ipi",
+    "pis",
+    "cofins",
+    "iss",
+    "fcp",
+    "difal"
+   ],
+   "en": [
+    "tax",
+    "taxes",
+    "vat"
+   ],
+   "es": [
+    "impuesto",
+    "impuestos",
+    "iva",
+    "tributo"
+   ]
+  },
+  "FRETE": {
+   "papel": "bloqueio",
+   "rotulo": "frete",
+   "pt": [
+    "frete",
+    "fretes",
+    "transporte",
+    "seguro"
+   ],
+   "en": [
+    "freight",
+    "shipping",
+    "insurance"
+   ],
+   "es": [
+    "flete",
+    "envio",
+    "transporte"
+   ]
+  },
+  "COMISSAO": {
+   "papel": "bloqueio",
+   "rotulo": "comissão",
+   "pt": [
+    "comissao",
+    "comissoes"
+   ],
+   "en": [
+    "commission",
+    "commissions"
+   ],
+   "es": [
+    "comision",
+    "comisiones"
+   ]
+  },
+  "META": {
+   "papel": "bloqueio",
+   "rotulo": "meta",
+   "pt": [
+    "meta",
+    "metas",
+    "objetivo",
+    "objetivos",
+    "orcamento",
+    "previsao",
+    "previsto",
+    "prevista",
+    "projetado",
+    "projetada"
+   ],
+   "en": [
+    "target",
+    "targets",
+    "goal",
+    "goals",
+    "budget",
+    "forecast",
+    "projected"
+   ],
+   "es": [
+    "objetivo",
+    "presupuesto",
+    "prevision",
+    "previsto"
+   ]
+  },
+  "CLIENTE": {
+   "papel": "bloqueio",
+   "rotulo": "cliente",
+   "pt": [
+    "cliente",
+    "clientes",
+    "consumidor",
+    "consumidores",
+    "comprador",
+    "compradores",
+    "fregues",
+    "destinatario"
+   ],
+   "en": [
+    "customer",
+    "customers",
+    "client",
+    "clients",
+    "buyer",
+    "buyers",
+    "consumer",
+    "consumers"
+   ],
+   "es": [
+    "cliente",
+    "clientes",
+    "consumidor",
+    "comprador"
+   ],
+   "abrev": [
+    "cli"
+   ],
+   "wordnet": [
+    {
+     "synset": "09984659-n"
+    }
+   ]
+  },
+  "VENDEDOR": {
+   "papel": "bloqueio",
+   "rotulo": "vendedor",
+   "pt": [
+    "vendedor",
+    "vendedora",
+    "vendedores",
+    "vendedoras",
+    "representante",
+    "representantes",
+    "balconista"
+   ],
+   "en": [
+    "seller",
+    "sellers",
+    "salesperson",
+    "salesman",
+    "saleswoman"
+   ],
+   "es": [
+    "vendedor",
+    "vendedora",
+    "representante"
+   ],
+   "wordnet": [
+    {
+     "synset": "10548681-n",
+     "excluir": [
+      "representante de vendas",
+      "sales rep",
+      "sales representative"
+     ]
+    }
+   ]
+  },
+  "OPERADOR": {
+   "papel": "bloqueio",
+   "rotulo": "operador",
+   "pt": [
+    "operador",
+    "operadora",
+    "usuario",
+    "usuarios",
+    "atendente",
+    "funcionario"
+   ],
+   "en": [
+    "operator",
+    "cashier",
+    "user",
+    "clerk"
+   ],
+   "es": [
+    "operador",
+    "cajero",
+    "usuario"
+   ]
+  },
+  "PEDIDO": {
+   "papel": "bloqueio",
+   "rotulo": "pedido",
+   "pt": [
+    "pedido",
+    "pedidos",
+    "pedida",
+    "pedidas",
+    "encomenda",
+    "encomendas",
+    "ordem",
+    "solicitado",
+    "solicitada"
+   ],
+   "en": [
+    "order",
+    "orders",
+    "ordered",
+    "requested"
+   ],
+   "es": [
+    "pedido",
+    "pedidos",
+    "orden",
+    "solicitado"
+   ]
+  },
+  "DOCUMENTO": {
+   "papel": "bloqueio",
+   "rotulo": "documento",
+   "pt": [
+    "documento",
+    "documentos",
+    "doc",
+    "docto",
+    "cupom",
+    "cupons",
+    "coo",
+    "recibo",
+    "ticket"
+   ],
+   "en": [
+    "document",
+    "receipt",
+    "ticket"
+   ],
+   "es": [
+    "documento",
+    "ticket",
+    "recibo",
+    "boleta",
+    "albaran",
+    "albaranes",
+    "remito",
+    "remitos"
+   ],
+   "multi": [
+    "cupom fiscal"
+   ]
+  },
+  "NUMERO": {
+   "papel": "bloqueio",
+   "rotulo": "número",
+   "pt": [
+    "numero",
+    "numeros",
+    "num",
+    "nro",
+    "nr"
+   ],
+   "en": [
+    "number",
+    "numbers",
+    "nbr"
+   ],
+   "es": [
+    "numero",
+    "nro"
+   ]
+  },
+  "HORA": {
+   "papel": "bloqueio",
+   "rotulo": "hora",
+   "pt": [
+    "hora",
+    "horas",
+    "horario",
+    "hr"
+   ],
+   "en": [
+    "time",
+    "hour",
+    "hours"
+   ],
+   "es": [
+    "hora",
+    "horas"
+   ]
+  },
+  "CATEGORIA": {
+   "papel": "bloqueio",
+   "rotulo": "categoria",
+   "pt": [
+    "categoria",
+    "categorias",
+    "grupo",
+    "grupos",
+    "subgrupo",
+    "subgrupos",
+    "departamento",
+    "departamentos",
+    "depto",
+    "secao",
+    "secoes",
+    "familia",
+    "familias",
+    "classe",
+    "classes",
+    "classificacao",
+    "setor",
+    "setores",
+    "segmento"
+   ],
+   "en": [
+    "category",
+    "categories",
+    "group",
+    "groups",
+    "department",
+    "departments",
+    "family",
+    "families",
+    "section",
+    "class",
+    "classification"
+   ],
+   "es": [
+    "categoria",
+    "grupo",
+    "departamento",
+    "familia",
+    "seccion",
+    "clase"
+   ]
+  },
+  "TIPO_DO_PRODUTO": {
+   "papel": "bloqueio",
+   "rotulo": "tipo ou linha do produto",
+   "pt": [],
+   "multi": [
+    "tipo de produto",
+    "tipo do produto",
+    "tipo produto",
+    "linha de produto",
+    "linha do produto",
+    "linha produto",
+    "tipos de produto",
+    "tipos de produtos",
+    "tipo de produtos",
+    "tipo do produtos",
+    "tipo produtos",
+    "tipos produto",
+    "tipo de mercadoria",
+    "tipo da mercadoria",
+    "tipo mercadoria",
+    "tipos de mercadoria",
+    "tp produto",
+    "linha de produtos",
+    "linhas de produto",
+    "linhas de produtos",
+    "linha produtos",
+    "linha de mercadoria"
+   ]
+  },
+  "MARCA": {
+   "papel": "bloqueio",
+   "rotulo": "marca",
+   "pt": [
+    "marca",
+    "marcas",
+    "fabricante",
+    "fabricantes",
+    "produtor",
+    "produtores"
+   ],
+   "en": [
+    "brand",
+    "brands",
+    "manufacturer",
+    "maker"
+   ],
+   "es": [
+    "marca",
+    "fabricante",
+    "productor",
+    "productores"
+   ]
+  },
+  "LOJA": {
+   "papel": "bloqueio",
+   "rotulo": "loja",
+   "pt": [
+    "loja",
+    "lojas",
+    "filial",
+    "filiais",
+    "estabelecimento"
+   ],
+   "en": [
+    "store",
+    "stores",
+    "branch",
+    "branches",
+    "shop"
+   ],
+   "es": [
+    "tienda",
+    "sucursal"
+   ],
+   "multi": [
+    "unidade de negocio"
+   ]
+  },
+  "NCM": {
+   "papel": "bloqueio",
+   "rotulo": "classificação fiscal",
+   "pt": [
+    "ncm",
+    "cfop",
+    "cst",
+    "cest",
+    "csosn"
+   ],
+   "en": [
+    "hs"
+   ],
+   "es": []
+  },
+  "CNPJ": {
+   "papel": "bloqueio",
+   "rotulo": "documento de identificação",
+   "pt": [
+    "cnpj",
+    "cpf",
+    "rg",
+    "inscricao",
+    "nif"
+   ],
+   "en": [
+    "ssn"
+   ],
+   "es": [
+    "nit",
+    "rut",
+    "ruc"
+   ]
+  },
+  "ULTIMO": {
+   "papel": "bloqueio",
+   "rotulo": "último",
+   "pt": [
+    "ultimo",
+    "ultima",
+    "ultimos",
+    "ultimas",
+    "ult"
+   ],
+   "en": [
+    "last",
+    "latest"
+   ],
+   "es": [
+    "ultimo",
+    "ultima"
+   ]
+  },
+  "ANTERIOR": {
+   "papel": "bloqueio",
+   "rotulo": "anterior",
+   "pt": [
+    "anterior",
+    "anteriores"
+   ],
+   "en": [
+    "previous",
+    "prior",
+    "prev"
+   ],
+   "es": [
+    "anterior"
+   ]
+  },
+  "DIAS": {
+   "papel": "bloqueio",
+   "rotulo": "cobertura",
+   "pt": [
+    "dias",
+    "cobertura",
+    "giro",
+    "rotatividade",
+    "duracao"
+   ],
+   "en": [
+    "days",
+    "coverage",
+    "turnover",
+    "rotation"
+   ],
+   "es": [
+    "dias",
+    "cobertura",
+    "rotacion"
+   ]
+  },
+  "TABELA": {
+   "papel": "bloqueio",
+   "rotulo": "preço de tabela",
+   "pt": [
+    "tabela",
+    "tabelas",
+    "lista",
+    "tarifa",
+    "catalogo",
+    "sugerido",
+    "sugerida"
+   ],
+   "en": [
+    "list",
+    "catalog",
+    "suggested",
+    "msrp"
+   ],
+   "es": [
+    "lista",
+    "tarifa",
+    "catalogo",
+    "sugerido"
+   ]
+  },
+  "VENCIMENTO": {
+   "papel": "bloqueio",
+   "rotulo": "vencimento",
+   "pt": [
+    "vencimento",
+    "vencimentos",
+    "validade",
+    "vence",
+    "expiracao"
+   ],
+   "en": [
+    "expiry",
+    "expiration",
+    "due"
+   ],
+   "es": [
+    "vencimiento",
+    "caducidad"
+   ]
+  },
+  "CADASTRO": {
+   "papel": "bloqueio",
+   "rotulo": "cadastro",
+   "pt": [
+    "cadastro",
+    "cadastrado",
+    "criacao",
+    "inclusao",
+    "alteracao",
+    "atualizacao",
+    "nascimento"
+   ],
+   "en": [
+    "created",
+    "creation",
+    "birth",
+    "updated"
+   ],
+   "es": [
+    "alta",
+    "creacion",
+    "nacimiento"
+   ]
+  },
+  "PAGAMENTO": {
+   "papel": "bloqueio",
+   "rotulo": "pagamento",
+   "pt": [
+    "pagamento",
+    "pagamentos",
+    "pago",
+    "paga",
+    "forma",
+    "prazo",
+    "parcela",
+    "parcelas",
+    "finalizadora",
+    "finalizadoras",
+    "finalizador",
+    "finalizadores",
+    "finalisador",
+    "finalisadora",
+    "finalisadores",
+    "finalisadoras"
+   ],
+   "en": [
+    "payment",
+    "payments",
+    "paid",
+    "installment"
+   ],
+   "es": [
+    "pago",
+    "pagos",
+    "cuota"
+   ]
+  },
+  "ENTREGA": {
+   "papel": "bloqueio",
+   "rotulo": "entrega",
+   "pt": [
+    "entrega",
+    "entregas"
+   ],
+   "en": [
+    "delivery",
+    "deliveries",
+    "shipment"
+   ],
+   "es": [
+    "entrega"
+   ]
+  },
+  "ACRESCIMO": {
+   "papel": "bloqueio",
+   "rotulo": "acréscimo",
+   "pt": [
+    "acrescimo",
+    "acrescimos",
+    "juros",
+    "multa"
+   ],
+   "en": [
+    "surcharge",
+    "interest",
+    "fee",
+    "fees"
+   ],
+   "es": [
+    "recargo",
+    "intereses"
+   ]
+  },
+  "EMBALAGEM": {
+   "papel": "bloqueio",
+   "rotulo": "embalagem",
+   "pt": [
+    "embalagem",
+    "embalagens",
+    "caixa",
+    "caixas",
+    "cx",
+    "fardo",
+    "pacote"
+   ],
+   "en": [
+    "pack",
+    "package",
+    "packaging",
+    "case",
+    "box"
+   ],
+   "es": [
+    "embalaje",
+    "caja",
+    "paquete"
+   ],
+   "abrev": [
+    "emb"
+   ]
+  },
+  "CONTAGEM": {
+   "papel": "bloqueio",
+   "rotulo": "contagem de itens",
+   "pt": [],
+   "multi": [
+    "total de itens",
+    "total itens",
+    "numero de itens",
+    "quantidade de itens",
+    "qtd de itens",
+    "qtde de itens",
+    "total items",
+    "item count",
+    "items count",
+    "number of items",
+    "total articulos",
+    "total de articulos",
+    "numero de articulos",
+    "cantidad de articulos"
+   ]
+  },
+  "FALTA": {
+   "papel": "bloqueio",
+   "rotulo": "falta",
+   "pt": [
+    "falta",
+    "faltas",
+    "faltante",
+    "ruptura"
+   ],
+   "en": [
+    "shortage",
+    "missing",
+    "backorder"
+   ],
+   "es": [
+    "faltante",
+    "quiebre"
+   ]
+  },
+  "RESERVADO": {
+   "papel": "bloqueio",
+   "rotulo": "reservado",
+   "pt": [
+    "reservado",
+    "reservada",
+    "reserva",
+    "empenhado",
+    "comprometido",
+    "bloqueado",
+    "bloqueada"
+   ],
+   "en": [
+    "reserved",
+    "committed",
+    "blocked",
+    "allocated"
+   ],
+   "es": [
+    "reservado",
+    "comprometido",
+    "bloqueado"
+   ]
+  },
+  "TRANSFERENCIA": {
+   "papel": "bloqueio",
+   "rotulo": "transferência",
+   "pt": [
+    "transferencia",
+    "transferencias",
+    "transferido",
+    "transferida"
+   ],
+   "en": [
+    "transfer",
+    "transfers",
+    "transferred"
+   ],
+   "es": [
+    "transferencia",
+    "traspaso"
+   ]
+  },
+  "PERDA": {
+   "papel": "bloqueio",
+   "rotulo": "perda",
+   "pt": [
+    "perda",
+    "perdas",
+    "quebra",
+    "quebras",
+    "avaria",
+    "avarias"
+   ],
+   "en": [
+    "loss",
+    "losses",
+    "damaged",
+    "shrinkage"
+   ],
+   "es": [
+    "perdida",
+    "perdidas",
+    "merma"
+   ]
+  }
+ },
+ "ambiguas": {
+  "desc": [
+   "DESCRICAO",
+   "DESCONTO"
+  ]
+ },
+ "palavras_vazias": [
+  "de",
+  "da",
+  "do",
+  "das",
+  "dos",
+  "e",
+  "em",
+  "na",
+  "nas",
+  "nos",
+  "no",
+  "por",
+  "para",
+  "pra",
+  "a",
+  "o",
+  "as",
+  "os",
+  "com",
+  "sem",
+  "ao",
+  "aos",
+  "pelo",
+  "pela",
+  "pelos",
+  "pelas",
+  "um",
+  "uma",
+  "c",
+  "p",
+  "s",
+  "r",
+  "rs",
+  "brl",
+  "usd",
+  "us",
+  "eur",
+  "euro",
+  "euros",
+  "reais",
+  "real",
+  "x",
+  "n",
+  "of",
+  "the",
+  "and",
+  "per",
+  "in",
+  "by",
+  "for",
+  "to",
+  "at",
+  "on",
+  "an",
+  "del",
+  "la",
+  "el",
+  "los",
+  "las",
+  "y",
+  "en",
+  "con",
+  "sin",
+  "al",
+  "le",
+  "les",
+  "des",
+  "du",
+  "et"
+ ],
+ "campos": {
+  "VENDAS": {
+   "codigo": {
+    "requer": [
+     [
+      "CODIGO"
+     ],
+     [
+      "IDENTIFICACAO",
+      "PRODUTO"
+     ]
+    ],
+    "permite": [
+     "PRODUTO",
+     "BARRAS",
+     "INTERNO"
+    ],
+    "qualificadores": {"COMERCIAL": ["PRODUTO"]},
+    "perfil": "identificador"
+   },
+   "produto": {
+    "requer": [
+     [
+      "PRODUTO"
+     ],
+     [
+      "DESCRICAO"
+     ],
+     [
+      "NOME",
+      "PRODUTO"
+     ]
+    ],
+    "permite": [
+     "NOME",
+     "COMPLETO"
+    ],
+    "qualificadores": {"COMERCIAL": ["PRODUTO"]},
+    "perfil": "texto"
+   },
+   "quantidade": {
+    "requer": [
+     [
+      "QUANTIDADE"
+     ]
+    ],
+    "permite": [
+     "VENDA",
+     "PRODUTO",
+     "TOTAL",
+     "UNITARIO",
+     "FATURAMENTO",
+     "PERIODO",
+     "LIQUIDO",
+     "PESO"
+    ],
+    "perfil": "numero"
+   },
+   "preco_unitario": {
+    "requer": [
+     [
+      "PRECO"
+     ],
+     [
+      "VALOR",
+      "UNITARIO"
+     ]
+    ],
+    "permite": [
+     "UNITARIO",
+     "VENDA",
+     "MEDIO",
+     "PRODUTO",
+     "LIQUIDO"
+    ],
+    "perfil": "numero"
+   },
+   "valor_venda": {
+    "requer": [
+     [
+      "TOTAL"
+     ],
+     [
+      "FATURAMENTO"
+     ],
+     [
+      "VALOR",
+      "VENDA"
+     ],
+     [
+      "LIQUIDO"
+     ]
+    ],
+    "permite": [
+     "VALOR",
+     "VENDA",
+     "LIQUIDO",
+     "FATURAMENTO",
+     "PRECO",
+     "PERIODO"
+    ],
+    "qualificadores": {"RECEITA": ["TOTAL", "VENDA"]},
+    "perfil": "numero"
+   },
+   "valor_custo": {
+    "requer": [
+     [
+      "CUSTO"
+     ]
+    ],
+    "permite": [
+     "TOTAL",
+     "VALOR",
+     "VENDA",
+     "PRODUTO",
+     "PERIODO"
+    ],
+    "perfil": "numero"
+   },
+   "estoque": {
+    "requer": [
+     [
+      "ESTOQUE"
+     ]
+    ],
+    "permite": [
+     "ATUAL",
+     "DISPONIVEL",
+     "QUANTIDADE",
+     "SALDO",
+     "FINAL",
+     "FISICO",
+     "PRODUTO",
+     "TOTAL",
+     "PESO"
+    ],
+    "perfil": "numero"
+   }
+  },
+  "COMPRAS": {
+   "codigo": {
+    "requer": [
+     [
+      "CODIGO"
+     ],
+     [
+      "IDENTIFICACAO",
+      "PRODUTO"
+     ]
+    ],
+    "permite": [
+     "PRODUTO",
+     "BARRAS",
+     "INTERNO"
+    ],
+    "qualificadores": {"COMERCIAL": ["PRODUTO"]},
+    "perfil": "identificador"
+   },
+   "produto": {
+    "requer": [
+     [
+      "PRODUTO"
+     ],
+     [
+      "DESCRICAO"
+     ],
+     [
+      "NOME",
+      "PRODUTO"
+     ]
+    ],
+    "permite": [
+     "NOME",
+     "COMPLETO"
+    ],
+    "qualificadores": {"COMERCIAL": ["PRODUTO"]},
+    "perfil": "texto"
+   },
+   "data": {
+    "requer": [
+     [
+      "DATA"
+     ],
+     [
+      "EMISSAO"
+     ]
+    ],
+    "permite": [
+     "EMISSAO",
+     "ENTRADA",
+     "COMPRA",
+     "NOTA",
+     "LANCAMENTO",
+     "OPERACAO"
+    ],
+    "perfil": "data"
+   },
+   "fornecedor": {
+    "requer": [
+     [
+      "FORNECEDOR"
+     ],
+     [
+      "RAZAO_SOCIAL"
+     ]
+    ],
+    "permite": [
+     "NOME"
+    ],
+    "perfil": "texto"
+   },
+   "produtos_total": {
+    "requer": [
+     [
+      "TOTAL",
+      "PRODUTO"
+     ]
+    ],
+    "permite": [
+     "VALOR",
+     "NOTA",
+     "COMPRA",
+     "LIQUIDO",
+     "PERIODO"
+    ],
+    "perfil": "numero"
+   },
+   "valor_nf": {
+    "requer": [
+     [
+      "TOTAL"
+     ],
+     [
+      "NOTA",
+      "VALOR"
+     ],
+     [
+      "VALOR",
+      "COMPRA"
+     ],
+     [
+      "CUSTO",
+      "TOTAL"
+     ]
+    ],
+    "permite": [
+     "NOTA",
+     "VALOR",
+     "COMPRA",
+     "LIQUIDO",
+     "CUSTO",
+     "PRECO",
+     "PERIODO"
+    ],
+    "perfil": "numero"
+   },
+   "custo_unitario": {
+    "requer": [
+     [
+      "CUSTO",
+      "UNITARIO"
+     ],
+     [
+      "PRECO"
+     ],
+     [
+      "VALOR",
+      "UNITARIO"
+     ]
+    ],
+    "permite": [
+     "COMPRA",
+     "CUSTO",
+     "PRODUTO",
+     "LIQUIDO",
+     "MEDIO",
+     "UNITARIO"
+    ],
+    "perfil": "numero"
+   },
+   "qtde_comprada": {
+    "requer": [
+     [
+      "QUANTIDADE"
+     ]
+    ],
+    "permite": [
+     "COMPRA",
+     "PRODUTO",
+     "TOTAL",
+     "UNITARIO",
+     "ENTRADA",
+     "PERIODO",
+     "NOTA",
+     "PESO",
+     "LIQUIDO"
+    ],
+    "perfil": "numero"
+   }
+  }
+ },
+ "genericos": {
+  "VENDAS": {
+   "requer": [
+    [
+     "VALOR"
+    ]
+   ],
+   "permite": [
+    "PRODUTO",
+    "PERIODO"
+   ],
+   "total": "valor_venda",
+   "unitario": "preco_unitario"
+  },
+  "COMPRAS": {
+   "requer": [
+    [
+     "VALOR"
+    ],
+    [
+     "CUSTO"
+    ]
+   ],
+   "permite": [
+    "PRODUTO",
+    "COMPRA",
+    "PERIODO"
+   ],
+   "total": "valor_nf",
+   "unitario": "custo_unitario"
+  }
+ },
+ "auxiliares": {
+  "situacao": {
+   "requer": [
+    [
+     "SITUACAO"
+    ],
+    [
+     "OPERACAO"
+    ]
+   ],
+   "permite": [
+    "VENDA",
+    "NOTA",
+    "DOCUMENTO",
+    "LANCAMENTO",
+    "SITUACAO",
+    "OPERACAO"
+   ],
+   "titulo": "Situação"
+  }
+ },
+ "bloqueio_por_tipo": {
+  "VENDAS": [
+   "COMPRA",
+   "FORNECEDOR",
+   "RAZAO_SOCIAL"
+  ],
+  "COMPRAS": [
+   "VENDA",
+   "FATURAMENTO",
+   "CLIENTE"
+  ]
+ },
+ "bloqueio_por_combinacao": {
+  "VENDAS": [],
+  "COMPRAS": [
+   ["CODIGO", "FORNECEDOR"],
+   ["CODIGO", "RAZAO_SOCIAL"]
+  ]
+ },
+ "dominio": {
+  "VENDAS": [
+   "VENDA",
+   "FATURAMENTO",
+   "CLIENTE",
+   "VENDEDOR"
+  ],
+  "COMPRAS": [
+   "COMPRA",
+   "FORNECEDOR",
+   "RAZAO_SOCIAL"
+  ]
+ },
+ "titulos_canonicos": {
+  "VENDAS": {
+   "codigo": "Código",
+   "produto": "Produto",
+   "quantidade": "Quantidade",
+   "preco_unitario": "Preço Unitário",
+   "valor_venda": "Valor Venda",
+   "valor_custo": "Custo Total",
+   "estoque": "Estoque"
+  },
+  "COMPRAS": {
+   "codigo": "Código",
+   "produto": "Produto",
+   "data": "Data",
+   "fornecedor": "Fornecedor",
+   "produtos_total": "Total Produtos",
+   "valor_nf": "Valor NF",
+   "custo_unitario": "Custo Unitário",
+   "qtde_comprada": "Qtde Comprada"
+  }
+ },
+ "palavras_exatas": [
+  "finalisador",
+  "finalisadora",
+  "finalisadores",
+  "finalisadoras",
+  "finalizador",
+  "finalizadora",
+  "finalizadores",
+  "finalizadoras"
+ ],
+ "situacoes_normais": {
+  "pt": [
+   "normal",
+   "normais",
+   "ok",
+   "concluida",
+   "concluido",
+   "finalizada",
+   "finalizado",
+   "efetivada",
+   "efetivado",
+   "autorizada",
+   "autorizado",
+   "aprovada",
+   "aprovado",
+   "fechada",
+   "fechado",
+   "encerrada",
+   "encerrado",
+   "realizada",
+   "realizado",
+   "entregue",
+   "entregues",
+   "ativa",
+   "ativo",
+   "valida",
+   "valido",
+   "regular",
+   "processada",
+   "processado",
+   "liquidada",
+   "liquidado",
+   "confirmada",
+   "confirmado",
+   "paga",
+   "pago",
+   "pagas",
+   "pagos",
+   "faturada",
+   "faturado",
+   "faturadas",
+   "faturados",
+   "emitida",
+   "emitido",
+   "recebida",
+   "recebido",
+   "quitada",
+   "quitado"
+  ],
+  "en": [
+   "ok",
+   "normal",
+   "completed",
+   "complete",
+   "closed",
+   "done",
+   "finished",
+   "authorized",
+   "authorised",
+   "approved",
+   "delivered",
+   "shipped",
+   "active",
+   "valid",
+   "regular",
+   "fulfilled",
+   "invoiced",
+   "posted",
+   "processed",
+   "settled",
+   "confirmed",
+   "paid",
+   "received",
+   "billed",
+   "issued"
+  ],
+  "es": [
+   "normal",
+   "completada",
+   "completado",
+   "finalizada",
+   "finalizado",
+   "cerrada",
+   "cerrado",
+   "autorizada",
+   "autorizado",
+   "aprobada",
+   "aprobado",
+   "entregada",
+   "entregado",
+   "activa",
+   "activo",
+   "valida",
+   "valido",
+   "facturada",
+   "facturado",
+   "procesada",
+   "procesado",
+   "confirmada",
+   "confirmado",
+   "pagada",
+   "pagado",
+   "recibida",
+   "recibido",
+   "emitida",
+   "emitido",
+   "cobrada",
+   "cobrado"
+  ]
+ }
+}

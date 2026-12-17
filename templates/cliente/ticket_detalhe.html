@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% import "_chat.html" as chat %}
+{# WhatsApp de atendimento com só o número do chamado (nunca o assunto nem dado da empresa). #}
+{% set wa = m.numero_whatsapp(config.WHATSAPP_EMPRESA_NUMERO) %}
+
+{% block title %}Chamado #{{ chamado.id_chamado }} — NEXO{% endblock %}
+{% block page_title %}Chamado #{{ chamado.id_chamado }}{% endblock %}
+{% block extra_css %}<link href="{{ url_for('static', filename='css/suporte.css') }}" rel="stylesheet">{% endblock %}
+
+{% block content %}
+<div class="page-head page-head-chamado">
+    <div>
+        <h1>{{ chamado.assunto }}</h1>
+        <p class="sub">{{ m.badge_categoria(chamado.categoria, categorias) }} · aberto em {{ m.horario(chamado.data_abertura) }}</p>
+    </div>
+    <div class="page-head-actions">
+        {{ m.badge_chamado(chamado.status_chamado) }}
+        {%- if wa %}
+        {{ m.link_whatsapp(wa, m.whatsapp_textos.chamado|format(chamado.id_chamado), 'Falar pelo WhatsApp', contexto='sobre o chamado #' ~ chamado.id_chamado) }}
+        {%- endif %}
+        <a href="{{ url_for('cliente.tickets') }}" class="btn-ghost"><i class="bi bi-arrow-left"></i> Voltar</a>
+    </div>
+</div>
+
+<div class="nexo-card">
+    <div class="nexo-card-body">
+        {#- De quem é a vez, pela última mensagem (a conversa já foi carregada para o chat). -#}
+        {% set ultima = chamado.mensagens|last if chamado.mensagens else none %}
+        {% if chamado.status_chamado != 'RESOLVIDO' %}
+        <p class="chamado-situacao">
+            {%- if ultima and ultima.remetente and ultima.remetente.role == 'ADMIN' %}
+            <i class="bi bi-chat-left-text" aria-hidden="true"></i><span>A equipe NEXO respondeu. Leia abaixo e responda se precisar.</span>
+            {%- else %}
+            <i class="bi bi-hourglass-split" aria-hidden="true"></i><span>Aguardando a resposta da equipe NEXO. Ela aparece nesta conversa.</span>
+            {%- endif %}
+        </p>
+        {% endif %}
+        {{ chat.conversa(chamado.mensagens, current_user.id_usuario) }}
+
+        {% if chamado.status_chamado == 'RESOLVIDO' %}
+        <div class="nota-pressao mt-3" style="background:linear-gradient(var(--success-bg),var(--success-bg)),var(--glass-strong);border-color:rgba(34,197,94,0.25);">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <span>Chamado <strong>resolvido</strong>{% if chamado.data_fechamento %} em {{ m.horario(chamado.data_fechamento) }}{% endif %}. Envie uma mensagem abaixo se ainda precisar de ajuda: o chamado volta para atendimento.</span>
+        </div>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('cliente.ticket_detalhe', id_chamado=chamado.id_chamado) }}" class="chat-reply mt-3" data-envio-unico>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="visually-hidden" for="chamadoResposta">Sua mensagem para a equipe NEXO</label>
+            <textarea id="chamadoResposta" name="mensagem" class="form-control nexo-input" rows="3" placeholder="{{ 'Escreva aqui para reabrir o chamado…' if chamado.status_chamado == 'RESOLVIDO' else 'Escreva sua mensagem…' }}" aria-describedby="mensagem_dica" maxlength="{{ LIMITE_MENSAGEM_CHAMADO }}" required></textarea>
+            <p class="field-hint mt-1 mb-0" id="mensagem_dica">Até {{ LIMITE_MENSAGEM_CHAMADO_TEXTO }} caracteres por mensagem.</p>
+            <div class="d-flex justify-content-end mt-2">
+                <button type="submit" class="btn-nexo"><i class="bi bi-send"></i> Enviar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

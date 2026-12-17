@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% import "_evolucao.html" as evo %}
+
+{% block title %}Histórico — NEXO{% endblock %}
+{% block page_title %}Histórico{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Histórico de análises</h1>
+        <p class="sub">Todas as análises publicadas para {% if empresa %}{{ empresa.nome_fantasia or empresa.razao_social }}{% else %}sua empresa{% endif %}.</p>
+    </div>
+</div>
+
+{% if situacao and situacao.contratual and situacao.suspensa %}
+<div class="banner-suspensa" role="status">
+    <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+    <div><strong>Conta suspensa: aqui aparecem só as análises de períodos pagos{% if situacao.suspensao_limite %}, disponíveis até {{ situacao.suspensao_limite|instante_local }}{% endif %}.</strong></div>
+</div>
+{% endif %}
+
+<div class="table-wrap mb-4">
+    {% if analises %}
+    <div class="table-responsive-x">
+        <table class="nexo-table tabela-historico">
+            <thead>
+                <tr>
+                    <th>Período</th>
+                    <th>Tipo</th>
+                    <th>Publicada em</th>
+                    <th class="text-end">Ação</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in analises %}
+                <tr>
+                    <td class="t-strong t-mono t-periodo">{{ m.periodo(a.periodo_efetivo[0], a.periodo_efetivo[1]) }}</td>
+                    <td>{{ a.tipo_periodo }}</td>
+                    <td class="t-mut t-mono">{{ a.relatorio.data_publicacao.strftime('%d/%m/%Y') if (a.relatorio and a.relatorio.data_publicacao) else '—' }}</td>
+                    <td class="text-end"><a href="{{ url_for('cliente.analise', id_analise=a.id_analise) }}" class="btn-ghost btn-sm-x"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Abrir análise<span class="visually-hidden"> de {{ a.periodo_efetivo[0].strftime('%d/%m/%Y') }} a {{ a.periodo_efetivo[1].strftime('%d/%m/%Y') }}</span></a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    {% set pode_enviar_hist = not (empresa and empresa.status_conta == 'SUSPENSA') and not (situacao and situacao.suspensa) %}
+    <div class="empty-state">
+        <div class="es-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></div>
+        <h3>Nenhuma análise para consultar ainda</h3>
+        <p>Cada análise aparece aqui quando a equipe NEXO a publica{% if situacao and situacao.contratual %}, desde que o período esteja pago{% endif %}.{% if pode_enviar_hist %} Se ainda não enviou os relatórios de vendas e de compras do período, comece por eles.{% endif %}</p>
+        {% if pode_enviar_hist %}
+        <div class="d-flex flex-wrap gap-2 justify-content-center mt-3">
+            <a href="{{ url_for('cliente.upload') }}" class="btn-nexo"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Enviar relatórios</a>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+{% if evolucao %}{{ evo.linha_do_tempo(evolucao) }}{% endif %}
+{% endblock %}

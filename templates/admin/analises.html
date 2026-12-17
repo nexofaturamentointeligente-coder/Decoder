@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+
+{% block title %}Análises — NEXO Admin{% endblock %}
+{% block page_title %}Análises{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Análises</h1>
+        <p class="sub">Entregas de inteligência de faturamento por empresa e período.</p>
+    </div>
+    <div class="page-head-actions">
+        {# Gerenciar (editar/excluir) é feito por empresa, em fluxo próprio: a listagem
+           geral só abre análises — nenhuma exclusão direta aqui. #}
+        <a href="{{ url_for('admin.analises_gerenciar') }}" class="btn-nexo" id="btnGerenciar"><i class="bi bi-pencil-square" aria-hidden="true"></i> Editar</a>
+        <a href="{{ url_for('admin.analise_nova') }}" class="btn-nexo"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nova análise</a>
+    </div>
+</div>
+
+{% if analises %}
+{# ---------------- Filtros visuais (empresas reais) ---------------- #}
+<div class="nexo-card mb-3">
+    <div class="nexo-card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-5">
+                <label class="nexo-label" for="filtroEmpresa">Empresa</label>
+                <select class="form-select" id="filtroEmpresa">
+                    <option value="">Todas as empresas</option>
+                    {% for e in empresas %}
+                    <option value="{{ e.id_empresa }}" {{ 'selected' if e.id_empresa|string == (empresa_selecionada or '') }}>{{ e.nome_fantasia or e.razao_social }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-5">
+                <label class="nexo-label" for="filtroStatus">Status da análise</label>
+                <select class="form-select" id="filtroStatus">
+                    <option value="">Todos os status</option>
+                    <option value="AGUARDANDO_RELATORIO">Aguardando relatório</option>
+                    <option value="RELATORIO_RECEBIDO">Relatório recebido</option>
+                    <option value="EM_ANALISE">Em análise</option>
+                    <option value="CONCLUIDO">Concluído</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2">
+                <button class="btn-ghost w-100 justify-content-center" id="limparFiltros" type="button"><i class="bi bi-arrow-counterclockwise"></i> Limpar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="table-wrap">
+    <div class="table-responsive-x">
+        <table class="nexo-table" id="tabelaAnalises">
+            <thead>
+                <tr>
+                    <th>Empresa</th>
+                    <th>Período</th>
+                    <th>Tipo</th>
+                    <th>Quinzena</th>
+                    <th>Status</th>
+                    <th>Uploads</th>
+                    <th>Criação</th>
+                    <th>Publicado</th>
+                    <th class="text-end col-acao">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in analises %}
+                {% set up_v = (a.uploads | selectattr('tipo_relatorio', 'equalto', 'VENDAS') | list | first) %}
+                {% set up_c = (a.uploads | selectattr('tipo_relatorio', 'equalto', 'COMPRAS') | list | first) %}
+                {% set nome_empresa = a.empresa.nome_fantasia or a.empresa.razao_social %}
+                <tr data-empresa="{{ a.id_empresa }}" data-status="{{ a.status_analise }}">
+                    <td class="t-strong col-nome">{{ nome_empresa }}</td>
+                    <td class="t-mut t-mono t-periodo">{{ m.periodo(a.periodo_efetivo[0], a.periodo_efetivo[1]) }}</td>
+                    <td>{{ a.tipo_periodo }}</td>
+                    <td class="t-mut">{{ (a.quinzena_referencia ~ 'ª') if a.quinzena_referencia and a.tipo_periodo == 'Quinzenal' else '—' }}</td>
+                    <td>{{ m.badge_analise(a.status_analise) }}</td>
+                    <td class="t-nowrap">{{ m.uppill('V', 'Vendas', up_v.status_processamento if up_v else None) }} {{ m.uppill('C', 'Compras', up_c.status_processamento if up_c else None) }}</td>
+                    <td class="t-mut t-mono">{{ a.data_criacao.strftime('%d/%m/%Y') }}</td>
+                    <td>{% if a.relatorio and a.relatorio.publicado %}<span class="nexo-badge b-green"><i class="bi bi-check2"></i> Sim</span>{% else %}<span class="nexo-badge b-muted">Não</span>{% endif %}</td>
+                    <td class="text-end col-acao">
+                        <div class="acoes">
+                            <a href="{{ url_for('admin.analise_upload', id_analise=a.id_analise) }}" class="btn-ghost btn-abrir" aria-label="Abrir análise de {{ nome_empresa }}, {{ a.periodo_efetivo[0].strftime('%d/%m/%Y') }} a {{ a.periodo_efetivo[1].strftime('%d/%m/%Y') }}"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Abrir</a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                <tr id="semResultados" hidden>
+                    <td colspan="9" class="text-center text-dim" style="padding:28px;">Nenhuma análise corresponde aos filtros.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="table-wrap">
+    <div class="empty-state">
+        <div class="es-icon"><i class="bi bi-clipboard-data"></i></div>
+        <h3>Nenhuma análise cadastrada ainda.</h3>
+        <p>Crie a primeira análise para uma empresa cliente e envie os relatórios de VENDAS e COMPRAS.</p>
+        <a href="{{ url_for('admin.analise_nova') }}" class="btn-nexo mt-3"><i class="bi bi-plus-lg"></i> Nova análise</a>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ csp_nonce }}">
+  (function () {
+    var fe = document.getElementById('filtroEmpresa');
+    var fs = document.getElementById('filtroStatus');
+    var tabela = document.getElementById('tabelaAnalises');
+    var limpar = document.getElementById('limparFiltros');
+    if (!tabela) return;
+    var semResultados = document.getElementById('semResultados');
+    var linhas = Array.prototype.slice.call(tabela.tBodies[0].rows).filter(function (r) { return r.id !== 'semResultados'; });
+
+    function aplicar() {
+      var qe = fe ? fe.value : '';
+      var qs = fs ? fs.value : '';
+      var vis = 0;
+      linhas.forEach(function (row) {
+        var okE = !qe || row.getAttribute('data-empresa') === qe;
+        var okS = !qs || row.getAttribute('data-status') === qs;
+        var show = okE && okS;
+        row.hidden = !show;
+        if (show) vis++;
+      });
+      if (semResultados) semResultados.hidden = vis !== 0;
+    }
+    if (fe) fe.addEventListener('change', aplicar);
+    if (fs) fs.addEventListener('change', aplicar);
+    if (limpar) limpar.addEventListener('click', function () {
+      if (fe) fe.value = ''; if (fs) fs.value = ''; aplicar();
+    });
+    /* Chegando de "Análises" numa empresa (?empresa=<id>), a lista já vem filtrada. */
+    if ((fe && fe.value) || (fs && fs.value)) aplicar();
+  })();
+
+</script>
+{% endblock %}

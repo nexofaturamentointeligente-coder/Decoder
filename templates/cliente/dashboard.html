@@ -1,0 +1,470 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% import "_auditoria.html" as audit %}
+{% import "_evolucao.html" as evo %}
+{# WhatsApp comercial no card "Contato NEXO" e na faixa de renovação; sem número válido, como antes. #}
+{% set wa = m.numero_whatsapp(config.WHATSAPP_EMPRESA_NUMERO) %}
+
+{% block title %}Visão Geral — NEXO{% endblock %}
+{% block page_title %}Visão Geral{% endblock %}
+
+{% block content %}
+{% set suspensa = empresa and empresa.status_conta == 'SUSPENSA' %}
+{% set suspensao_contratual = situacao and situacao.contratual and situacao.suspensa %}
+{# Períodos abertos que esperam relatório. Com a conta ativa, contract_policy.pode_enviar_relatorio libera
+   qualquer período aberto; suspensa, quem decide é a tela de envio (aqui o botão não aparece). #}
+{% set aguardando = analises_em_andamento | selectattr('status_analise', 'equalto', 'AGUARDANDO_RELATORIO') | list %}
+{% set pode_enviar = aguardando and not suspensa and not (situacao and situacao.suspensa) %}
+
+<div class="page-head">
+    <div>
+        <h1>Olá, {{ current_user.nome }}</h1>
+        <p class="sub">{% if empresa %}{{ empresa.nome_fantasia or empresa.razao_social }}{% else %}Painel do cliente NEXO{% endif %}</p>
+    </div>
+</div>
+
+{% if aviso_renovacao %}
+<div class="aviso-contrato is-alerta" role="status">
+    <i class="bi bi-calendar-event" aria-hidden="true"></i>
+    <div>
+        <strong>{% if aviso_renovacao.dias == 0 %}Seu contrato vence hoje.{% elif aviso_renovacao.dias == 1 %}Seu contrato vence amanhã.{% else %}Seu contrato vence em {{ aviso_renovacao.dias }} dias.{% endif %}</strong>
+        <p>Vigência até {{ aviso_renovacao.data_fim.strftime('%d/%m/%Y') }}. Fale com a equipe NEXO para renovar: <a href="{{ url_for('cliente.tickets') }}">abrir um chamado</a>{% if wa %} ou {{ m.link_whatsapp(wa, m.whatsapp_textos.renovar, 'falar pelo WhatsApp', classe=none, icone=none) }}{% endif %}. Você pode desligar este lembrete em <a href="{{ url_for('cliente.configuracoes') }}">Configurações</a>.</p>
+    </div>
+</div>
+{% endif %}
+
+{% if suspensao_contratual %}
+<div class="banner-suspensa" role="status">
+    <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+    <div>
+        <strong>Conta suspensa: acesso histórico temporário. Aqui aparecem só as análises de períodos pagos.</strong>
+        {% if situacao.suspensao_limite %}
+        <p class="mb-0 mt-1">Consulta disponível até {{ situacao.suspensao_limite|instante_local }}.
+            {% if situacao.exportacao_pdf_aberta %}Exportação de PDFs até {{ situacao.pdf_limite|instante_local }}.{% else %}Seu prazo para exportação de relatórios foi encerrado.{% endif %}
+            Novas análises e envios fora dos períodos pagos estão bloqueados.</p>
+        {% endif %}
+    </div>
+</div>
+{% elif suspensa %}
+<div class="banner-suspensa">
+    <i class="bi bi-exclamation-octagon"></i>
+    <div>
+        <strong>Conta suspensa: você ainda pode acessar seu histórico de análises publicadas, mas novas entregas estão temporariamente bloqueadas.</strong>
+    </div>
+</div>
+{% endif %}
+
+{# ---------------- Próximo passo: período aberto esperando relatório ---------------- #}
+{% if analise and pode_enviar %}
+{% set proximo = aguardando[0] %}
+<section class="nexo-card proximo-passo mb-4" aria-labelledby="proximoPassoTitulo">
+    <div class="nexo-card-body bloco-acao">
+        <div class="bloco-acao-texto">
+            {% if aguardando|length == 1 %}
+            <h2 id="proximoPassoTitulo">Próximo passo: enviar os relatórios de {{ m.periodo(proximo.periodo_inicio, proximo.periodo_fim) }}</h2>
+            <p>Falta pelo menos um relatório (vendas ou compras). A análise começa quando a equipe NEXO receber os dois.</p>
+            {% else %}
+            <h2 id="proximoPassoTitulo">Próximo passo: enviar os relatórios de {{ aguardando|length }} períodos</h2>
+            <p>Em cada período falta pelo menos um relatório (vendas ou compras). Cada análise começa quando a equipe NEXO receber os dois.</p>
+            {% endif %}
+        </div>
+        <a href="{{ url_for('cliente.upload') }}" class="btn-nexo"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Enviar relatórios</a>
+    </div>
+</section>
+{% endif %}
+
+{# ---------------- Trava do total do PDV: calculado e divergência só em período coberto ---------------- #}
+{% for item in divergencias_pdv %}
+{% set v = item.validacao %}
+{% set titulo_pdv = 'Diferença no total de vendas de ' ~ item.referencia %}
+{% set texto_pdv = 'A equipe NEXO está conferindo essa diferença. A análise do período só fica pronta depois da conferência.' %}
+{% if item.mostrar_valores %}
+{{ m.aviso_divergencia_pdv(titulo_pdv, texto_pdv ~ ' Os valores abaixo são preliminares.', v.valor_pdv_informado, v.faturamento_bruto_calculado, v.diferenca, 'is-alerta', link_url=url_for('cliente.tickets'), link_texto='Falar com a equipe') }}
+{% else %}
+{{ m.aviso_divergencia_pdv(titulo_pdv, texto_pdv, v.valor_pdv_informado if item.mostrar_informado else none, classe='is-alerta', link_url=url_for('cliente.tickets'), link_texto='Falar com a equipe') }}
+{% endif %}
+{% endfor %}
+
+{# ---------------- Etapa 3: Evolução & Conquistas (Raio-X do PDV, Marco Zero x último fechamento) ---------------- #}
+{% if evolucao %}
+<div class="nexo-card mb-4">
+    <div class="nexo-card-body">{{ evo.painel(evolucao, plano_margem, url_upgrade, nivel=2, sufixo='Visao', link_historico=true) }}</div>
+</div>
+{% endif %}
+
+{% if not analise %}
+{# ---------------- Sem análise publicada: o texto acompanha o status do período aberto ---------------- #}
+{% set recebidas = analises_em_andamento | selectattr('status_analise', 'in', ['RELATORIO_RECEBIDO', 'EM_ANALISE']) | list %}
+<div class="nexo-card mb-4">
+    <div class="empty-state">
+        {% if pode_enviar %}
+        <div class="es-icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></div>
+        <h3>Próximo passo: enviar os relatórios</h3>
+        {% if aguardando|length == 1 %}
+        <p>A análise de {{ m.periodo(aguardando[0].periodo_inicio, aguardando[0].periodo_fim) }} começa quando a equipe NEXO receber os relatórios de vendas e de compras. Quando ficar pronta, ela aparece aqui e no Histórico.</p>
+        {% else %}
+        <p>{{ aguardando|length }} períodos esperam relatórios. Cada análise começa quando a equipe NEXO receber os relatórios de vendas e de compras do período.</p>
+        {% endif %}
+        <a href="{{ url_for('cliente.upload') }}" class="btn-nexo mt-3"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Enviar relatórios</a>
+        {% elif aguardando %}
+        {# Conta suspensa: o período continua esperando os relatórios, mas o que pode ser enviado quem decide é a
+           tela de envio (contract_policy.pode_enviar_relatorio). Aqui, só a situação, sem botão de envio. #}
+        <div class="es-icon"><i class="bi bi-inbox" aria-hidden="true"></i></div>
+        <h3>Nenhuma análise publicada ainda</h3>
+        {% if aguardando|length == 1 %}
+        <p>O período de {{ m.periodo(aguardando[0].periodo_inicio, aguardando[0].periodo_fim) }} espera os relatórios de vendas e de compras. A análise começa quando a equipe NEXO os receber.</p>
+        {% else %}
+        <p>{{ aguardando|length }} períodos esperam os relatórios de vendas e de compras. Cada análise começa quando a equipe NEXO os receber.</p>
+        {% endif %}
+        {% elif recebidas %}
+        <div class="es-icon"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div>
+        <h3>Sua primeira análise está em preparação.</h3>
+        <p>Recebemos os relatórios. Quando a equipe NEXO terminar a análise, ela aparece aqui e no Histórico.</p>
+        {% else %}
+        <div class="es-icon"><i class="bi bi-hourglass-split" aria-hidden="true"></i></div>
+        <h3>Sua primeira análise está em preparação.</h3>
+        <p>Quando a equipe NEXO publicar a análise, ela aparece aqui e no Histórico.</p>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+{# ---------------- Com análise publicada: a mais recente no topo, com o botão para abri-la ---------------- #}
+{# SEC-003: somente a versão publicada chega ao cliente. #}
+{% set rel_pub = analise.relatorio.publicada if analise.relatorio else none %}
+<section class="nexo-card recent-report mb-4" aria-labelledby="ultimaAnaliseTitulo">
+    <div class="nexo-card-body bloco-acao bloco-acao-empilhado">
+        <div class="bloco-acao-texto">
+            <span class="kpi-label d-block mb-1">Sua análise mais recente · {{ m.periodo(analise.periodo_efetivo[0], analise.periodo_efetivo[1]) }}</span>
+            <h2 id="ultimaAnaliseTitulo">{{ rel_pub.titulo if rel_pub else 'Análise publicada' }}</h2>
+            {% if rel_pub and rel_pub.conclusao_estrategica %}<p>{{ rel_pub.conclusao_estrategica|truncate(160) }}</p>{% endif %}
+        </div>
+        <a href="{{ url_for('cliente.analise', id_analise=analise.id_analise) }}" class="btn-nexo"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Abrir análise completa</a>
+    </div>
+</section>
+{% if analise.indicador %}
+{% set ind = analise.indicador %}
+<div class="row g-3 mb-3 overview-kpis">
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Faturamento total</span><span class="kpi-icon is-green"><i class="bi bi-graph-up-arrow"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(ind.faturamento_total) }}</div></div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Total comprado</span><span class="kpi-icon is-info"><i class="bi bi-bag-check"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(ind.total_comprado) }}</div></div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Indicador de Pressão de Estoque</span><span class="kpi-icon is-amber"><i class="bi bi-box-seam" aria-hidden="true"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(ind.saldo_estimado_compras_vendas) }}</div>{% set pressao = ind.saldo_estimado_compras_vendas %}<div class="kpi-foot">{% if pressao is none %}—{% elif pressao > 0 %}Compras acima das vendas no período{% elif pressao < 0 %}Vendas acima das compras no período{% else %}Compras iguais às vendas no período{% endif %}</div></div>
+    </div>
+</div>
+<div class="mb-4">{{ m.nota_pressao() }}</div>
+
+{# ---------------- Síntese executiva: semáforos de risco (5W2H) ---------------- #}
+{% if semaforos %}
+<div class="nexo-card-head px-0 mb-2" style="border:none;">
+    <div><h2><i class="bi bi-stoplights text-purple" aria-hidden="true"></i> Síntese executiva</h2><p class="sub">O que fazer agora e por quê</p></div>
+</div>
+<div class="semaforo-grid mb-4">
+    {% for card in semaforos %}{{ m.semaforo_card(card) }}{% endfor %}
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4 overview-kpis">
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Produto mais vendido</span><span class="kpi-icon"><i class="bi bi-trophy"></i></span></div><div class="fw-bold mt-1">{{ ind.produto_mais_vendido_nome or '—' }}</div><div class="kpi-foot">{{ m.num(ind.produto_mais_vendido_quantidade) }} un</div></div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Maior faturamento</span><span class="kpi-icon"><i class="bi bi-cash-stack"></i></span></div><div class="fw-bold mt-1">{{ ind.produto_maior_faturamento_nome or '—' }}</div><div class="kpi-foot">R$ {{ m.brl(ind.produto_maior_faturamento_valor) }}</div></div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Maior saldo estimado parado</span><span class="kpi-icon"><i class="bi bi-archive" aria-hidden="true"></i></span></div><div class="fw-bold mt-1">{{ ind.produto_maior_saldo_parado_nome or 'Não calculado' }}</div><div class="kpi-foot">{% if ind.saldo_estimado_parado is not none %}{{ m.num(ind.saldo_estimado_parado) }} un compradas a mais do que as vendidas{% else %}Nenhum produto comprado acima do vendido, ou o relatório de compras não traz produto e quantidade.{% endif %}</div></div>
+    </div>
+</div>
+
+<div class="plot-row plot-row-main mb-4">
+    <div class="plot-column">
+        <div class="nexo-card h-100">
+            <div class="nexo-card-head"><div><h2>Compras x Vendas</h2><p class="sub">Período mais recente</p></div></div>
+            <div class="nexo-card-body"><div id="chartCliente" class="chart-box sm"></div></div>
+        </div>
+    </div>
+    <div class="plot-column">
+        <div class="nexo-card h-100">
+            <div class="nexo-card-head"><div><h2>Indicador de Pressão de Estoque</h2><p class="sub">Sinal gerencial estimado</p></div></div>
+            <div class="nexo-card-body"><div id="chartPressaoCliente" class="chart-box sm"></div></div>
+        </div>
+    </div>
+</div>
+
+{# ---------------- Curva ABC (Pareto) + histórico temporal ---------------- #}
+<div class="plot-row plot-row-history mb-4" data-par-abc>
+    <div class="plot-column">
+        <div class="nexo-card h-100">
+            <div class="nexo-card-head"><div><h2>Curva ABC: produtos que mais faturaram</h2><p class="sub">Faturamento dos 10 primeiros e quanto somam do total</p></div></div>
+            <div class="nexo-card-body">
+                {% if dashboard_data.curva_abc %}<div id="chartAbcCliente" class="chart-box sm"></div>
+                {% else %}<p class="text-muted-2 mb-0" style="font-size:0.9rem;">Curva ABC indisponível para o período.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="plot-column">
+        <div class="nexo-card h-100">
+            <div class="nexo-card-head"><div><h2>Histórico comparativo</h2><p class="sub">Vendas e compras por período</p></div></div>
+            <div class="nexo-card-body">
+                {% if dashboard_data.historico %}<div id="chartHistoricoCliente" class="chart-box sm"></div>
+                {% else %}
+                <div class="empty-state" style="padding:24px 8px;">
+                    <div class="es-icon"><i class="bi bi-graph-up"></i></div>
+                    <p class="mb-0" style="font-size:0.9rem;">O histórico comparativo aparece a partir da 2ª análise publicada.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% if dashboard_data.curva_abc %}<div class="plot-guide">{{ m.nota_abc() }}</div>{% endif %}
+</div>
+{% endif %}
+{# ---------------- Origem dos números da análise mais recente (rodapé da seção) ---------------- #}
+{{ audit.barra(auditoria) }}
+
+{% if analises and analises|length > 0 %}
+<div class="table-wrap">
+    <div class="nexo-card-head">
+        <div><h2>Histórico recente</h2><p class="sub">Suas análises publicadas</p></div>
+        <a href="{{ url_for('cliente.historico') }}" class="btn-ghost btn-sm-x"><i class="bi bi-clock-history"></i> Ver tudo</a>
+    </div>
+    <div class="table-responsive-x">
+        <table class="nexo-table">
+            <thead><tr><th>Período</th><th>Tipo</th><th>Status</th><th class="text-end">Ação</th></tr></thead>
+            <tbody>
+                {% for a in analises[:5] %}
+                <tr>
+                    <td class="t-mono t-mut t-periodo">{{ m.periodo(a.periodo_efetivo[0], a.periodo_efetivo[1]) }}</td>
+                    <td>{{ a.tipo_periodo }}</td>
+                    <td>{{ m.badge_analise(a.status_analise) }}</td>
+                    <td class="text-end">
+                        <a href="{{ url_for('cliente.analise', id_analise=a.id_analise) }}" class="btn-ghost btn-sm-x"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Abrir<span class="visually-hidden"> a análise de {{ a.periodo_efetivo[0].strftime('%d/%m/%Y') }} a {{ a.periodo_efetivo[1].strftime('%d/%m/%Y') }}</span></a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+
+{% if analises_em_andamento %}
+<div class="table-wrap mt-4">
+    <div class="nexo-card-head">
+        <div><h2>Análises em andamento</h2><p class="sub">A situação de cada período aberto</p></div>
+    </div>
+    <div class="table-responsive-x">
+        <table class="nexo-table">
+            <thead><tr><th>Período</th><th>Tipo</th><th>Status</th></tr></thead>
+            <tbody>
+                {% for a in analises_em_andamento %}
+                <tr>
+                    <td class="t-mono t-mut t-periodo">{{ m.periodo(a.periodo_inicio, a.periodo_fim) }}</td>
+                    <td>{{ a.tipo_cadastro }}</td>
+                    <td>{{ m.badge_analise(a.status_analise) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{% if empresa %}
+<div class="nexo-card mt-4">
+    <div class="nexo-card-body">
+        <div class="row g-3 align-items-center">
+            <div class="col-12 col-md-5">
+                <div class="kpi-label">Razão social</div>
+                <div class="fw-bold" style="font-size:1.05rem;">{{ empresa.razao_social }}</div>
+                <div class="t-mono text-dim" style="font-size:0.85rem;">CNPJ {{ m.cnpj(empresa.cnpj) }}</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="kpi-label">Plano</div>
+                <div>{{ m.badge_plano(empresa.plano_atual.nome_plano if empresa.plano_atual else '—') }}</div>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="kpi-label">Status da conta</div>
+                <div>{{ m.badge_conta(empresa.status_conta) }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="contact-card mt-4" id="contato-nexo">
+    <div class="contact-card-icon"><i class="bi bi-headset"></i></div>
+    <div>
+        <h2>Contato NEXO</h2>
+        <p>Para dúvidas sobre sua análise, envie um chamado pelo suporte do portal{% if wa %} ou fale com a equipe NEXO pelo WhatsApp{% endif %}.</p>
+        <div class="contact-details">
+            <a href="{{ url_for('cliente.tickets') }}"><i class="bi bi-headset" aria-hidden="true"></i> Abrir suporte</a>
+            {%- if wa %}
+            {{ m.link_whatsapp(wa, m.whatsapp_textos.suporte, 'Falar pelo WhatsApp', classe=none) }}
+            {%- endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if analise and analise.indicador and dashboard_data %}
+<script nonce="{{ csp_nonce }}">
+  const dashboardData = {{ dashboard_data|tojson }};
+
+  /* ---- Helpers locais de formatação BR (separador de milhar correto) ---- */
+  function nexoFmtBRL(v) {
+    return Number(v || 0).toLocaleString('pt-BR', {
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    });
+  }
+  function nexoFmtBRLshort(v) {
+    var n = Number(v || 0);
+    return Math.abs(n) >= 1000
+      ? n.toLocaleString('pt-BR', { maximumFractionDigits: 0 })
+      : n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  }
+
+  /* ====================================================================
+     Gráfico 1 — Compras x Vendas (barras com data labels + animação)
+     - cores Hélio: âmbar (saída) / azul neon (entrada)
+     - tooltip dark com borda roxa do tema
+     - data labels em R$ no topo (sem precisar hover)
+     - animação cubic-in-out de y=0 até o valor real (~900ms)
+     ==================================================================== */
+  NEXO.graficosDoTema(function (atualizando) {
+    var labels = dashboardData.comparativo.labels;
+    var values = dashboardData.comparativo.values;
+    var cores  = [NEXO.colors.amber, NEXO.colors.info];  /* compras = âmbar, vendas = azul neon */
+    /* Faixa do eixo fixada pelo maior valor: o gráfico nasce em zero e anima
+       (redraw: false não recalcula o eixo), então sem isso as barras estourariam
+       a faixa [0, 1] e os rótulos do eixo ficariam sem sentido. */
+    var topo = Math.max.apply(null, values.map(function (v) { return Number(v) || 0; }).concat([0]));
+    var faixa = [0, topo > 0 ? topo * 1.2 : 1];
+
+    NEXO.plot('chartCliente', [{
+      type: 'bar',
+      x: labels,
+      y: atualizando ? values : labels.map(function () { return 0; }),
+      marker: {
+        color: cores,
+        line: { color: NEXO.colors.barEdge, width: 1 }
+      },
+      width: 0.5,
+      /* customdata leva o valor já formatado em pt-BR para a tooltip */
+      customdata: values.map(nexoFmtBRL),
+      hovertemplate: '<b>%{x}</b><br>R$ %{customdata}<extra></extra>',
+      text: values.map(function (v) { return 'R$ ' + nexoFmtBRLshort(v); }),
+      textposition: 'outside',
+      textfont: { color: NEXO.colors.textStrong, size: 12.5, family: 'JetBrains Mono, monospace' },
+      cliponaxis: false
+    }], {
+      yaxis: {
+        tickprefix: 'R$ ', tickformat: ',.0f',
+        range: faixa, fixedrange: true, automargin: true
+      },
+      xaxis: { fixedrange: true, tickfont: { size: 13, color: NEXO.colors.textStrong } },
+      height: 260,
+      margin: { l: 64, r: 18, t: 32, b: 42 },
+      bargap: 0.45
+    });
+    NEXO.descrever('chartCliente', 'Compras x Vendas do período: ' + labels.map(function (l, i) {
+      return l + ' R$ ' + nexoFmtBRL(values[i]);
+    }).join(', ') + '.');
+
+    var comparativo = document.getElementById('chartCliente');
+    if (!atualizando && comparativo && typeof Plotly !== 'undefined') {
+      comparativo._nexoEntrada = window.setTimeout(function () {
+        var ms = NEXO.reduzMovimento ? 0 : 900;
+        Plotly.animate('chartCliente', {
+          data: [{ y: values }], traces: [0]
+        }, {
+          transition: { duration: ms, easing: 'cubic-in-out' },
+          frame: { duration: ms, redraw: false }
+        });
+      }, 80);
+    }
+  });
+
+  /* ====================================================================
+     Gráfico 2 — Indicador de Pressão de Estoque
+     - legenda definida pela mesma regra dos cartões e da devolutiva
+     - JetBrains Mono nos dígitos, animação ~1100ms
+     ==================================================================== */
+  NEXO.graficosDoTema(function (atualizando) {
+    var v = Number(dashboardData.pressao_estoque || 0);
+    var cor, legenda;
+    var caixa = document.getElementById('chartPressaoCliente');
+    var digitos = ('R$ ' + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + (v < 0 ? '-' : '')).length;
+    function tamanhoNumero() {
+      var largura = caixa ? caixa.clientWidth : 240;
+      return Math.max(16, Math.min(32, Math.floor(largura / (digitos * 0.64))));
+    }
+    var tamanho = tamanhoNumero();
+    legenda = dashboardData.legenda_pressao;
+    cor = v > 0 ? NEXO.colors.amberSoft : NEXO.colors.neutral;
+
+    NEXO.plot('chartPressaoCliente', [{
+      type: 'indicator',
+      mode: 'number',
+      value: atualizando ? v : 0,
+      number: {
+        prefix: 'R$ ',
+        valueformat: ',.2f',
+        /* Tamanho proporcional à caixa: o valor nunca estoura o cartão estreito. */
+        font: { color: cor, size: tamanho, family: 'JetBrains Mono, monospace' }
+      },
+      title: {
+        text: '<span style="font-size:0.78rem;letter-spacing:0.04em;text-transform:uppercase;">'
+              + legenda + '</span>',
+        font: { color: NEXO.colors.text }
+      },
+      domain: { x: [0, 1], y: [0, 1] }
+    }], {
+      margin: { l: 10, r: 10, t: 18, b: 16 },
+      height: 260
+    }, { displayModeBar: false });  /* um número só: zoom e pan não fazem sentido */
+    NEXO.descrever('chartPressaoCliente', 'Indicador de Pressão de Estoque: R$ ' + nexoFmtBRL(v) + ' (' + legenda + ').');
+
+    if (!atualizando && caixa && typeof Plotly !== 'undefined') {
+      caixa._nexoEntrada = window.setTimeout(function () {
+        var ms = NEXO.reduzMovimento ? 0 : 1100;
+        Plotly.animate('chartPressaoCliente', {
+          data: [{ value: v }], traces: [0]
+        }, {
+          transition: { duration: ms, easing: 'cubic-in-out' },
+          frame: { duration: ms, redraw: false }
+        });
+      }, 150);
+      /* A grade muda de coluna ao redimensionar: o valor acompanha a nova largura. */
+      var esperaPressao;
+      window.addEventListener('resize', function () {
+        window.clearTimeout(esperaPressao);
+        esperaPressao = window.setTimeout(function () {
+          var novo = tamanhoNumero();
+          if (novo !== tamanho && caixa && caixa.data) {
+            tamanho = novo;
+            Plotly.restyle(caixa, { 'number.font.size': novo });
+          }
+        }, 150);
+      });
+    }
+  });
+
+  NEXO.graficosDoTema(function () {
+    /* ---- Gráfico 3 — Pareto da Curva ABC (barras + linha de % acumulado) ---- */
+    if (dashboardData.curva_abc) {
+      NEXO.plotParetoAbc('chartAbcCliente', dashboardData.curva_abc);
+    }
+
+    /* ---- Gráfico 4 — Histórico comparativo Vendas x Compras (linha) ---- */
+    if (dashboardData.historico) {
+      NEXO.plotLinhaTemporal('chartHistoricoCliente', dashboardData.historico);
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

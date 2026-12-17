@@ -1,0 +1,40 @@
+# NEXO - Faturamento Inteligente | Dependências de produção
+# Plotly.js é JS e carrega via CDN — não entra aqui.
+# O ETL lê .xlsx (openpyxl) e .csv. O .xls do Excel 97-2003 e a Planilha XML 2003 são lidos por
+# leitores próprios (motor_etl/etl_biff.py e motor_etl/etl_planilha_xml.py), sem dependência nova: o 'xlrd' não é usado.
+
+Flask==3.1.3
+Flask-SQLAlchemy==3.1.1
+SQLAlchemy==2.1.10       # ORM do Flask-SQLAlchemy e do Alembic; fixo na versão validada pela suíte
+Flask-Login==0.6.3
+python-dotenv==1.2.4
+Werkzeug==3.1.9
+click==8.5.1
+itsdangerous==2.2.0
+
+# Motor de ETL
+pandas==3.0.3
+numpy==2.5.5
+openpyxl==3.1.5
+
+# Infra cloud — migração SQLite -> Supabase (Postgres)
+psycopg2-binary==2.9.9
+Flask-Migrate==4.0.7
+alembic==1.20.1
+
+# Engajamento e entregáveis
+Flask-Mail==0.10.0       # SMTP — e-mails HTML (tickets, publicação de análise)
+reportlab==4.2.5         # PDF — exportação da análise executiva (ABC + 5W2H)
+tzdata==2026.5           # Fuso America/Sao_Paulo (zoneinfo) mesmo sem /usr/share/zoneinfo no servidor
+Pillow==13.0.0           # Verificação do conteúdo real das imagens enviadas ao Guia
+
+# Segurança — proteção CSRF e rate limiting
+Flask-WTF==1.2.1         # CSRFProtect: token em todas as rotas mutáveis
+Flask-Limiter==3.8.0     # rate limit por IP (login, recuperação de senha)
+
+# Servidor de produção (deploy) — ver wsgi.py e render.yaml
+gunicorn==23.0.0
+
+# IA — geração automatizada da devolutiva (Claude / Anthropic)
+anthropic==0.109.1
+httpx==0.29.0

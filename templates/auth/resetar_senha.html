@@ -1,0 +1,71 @@
+{% extends "auth/_layout.html" %}
+{% block title %}Nova senha — NEXO{% endblock %}
+
+{% from "auth/_painel.html" import painel_acesso %}
+{% block content %}
+{% call painel_acesso() %}
+<div class="auth-card">
+    <div class="access-heading">
+        <h1 class="auth-title">Criar nova senha</h1>
+        <p class="auth-sub">Escolha uma nova senha de acesso ao portal.</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.resetar_senha', token=token) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="auth-flash-stack" aria-live="polite">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ 'danger' if category == 'error' else category }}" role="alert">{{ message }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endwith %}
+
+        <div class="mb-3">
+            <label for="nova_senha" class="nexo-label">Nova senha</label>
+            <div class="password-field">
+                <input type="password" name="nova_senha" id="nova_senha" class="form-control"
+                       placeholder="Mínimo de 12 caracteres" minlength="12" required autofocus autocomplete="new-password">
+                <button type="button" class="password-toggle" data-toggle-pw="nova_senha" aria-label="Mostrar senha" title="Mostrar senha">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+        <div class="mb-4">
+            <label for="confirma_senha" class="nexo-label">Confirme a nova senha</label>
+            <div class="password-field">
+                <input type="password" name="confirma_senha" id="confirma_senha" class="form-control"
+                       placeholder="Repita a senha" minlength="12" required autocomplete="new-password">
+                <button type="button" class="password-toggle" data-toggle-pw="confirma_senha" aria-label="Mostrar senha" title="Mostrar senha">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+        <button type="submit" class="btn-nexo auth-submit w-100 justify-content-center">
+            Redefinir senha <i class="bi bi-shield-check"></i>
+        </button>
+    </form>
+
+    <p class="auth-aside text-center mt-4 mb-0" style="font-size:0.9rem;color:var(--text-muted);">
+        <a href="{{ url_for('auth.login') }}"><i class="bi bi-arrow-left"></i> Voltar ao login</a>
+    </p>
+</div>
+<p class="auth-tagline">Nexo: segurança em primeiro lugar.</p>
+{% endcall %}
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ csp_nonce }}">
+  document.querySelectorAll('[data-toggle-pw]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var inp = document.getElementById(btn.getAttribute('data-toggle-pw'));
+      var ic = btn.querySelector('i');
+      if (!inp) return;
+      var mostrar = inp.type === 'password';
+      inp.type = mostrar ? 'text' : 'password';
+      if (ic) ic.className = mostrar ? 'bi bi-eye-slash' : 'bi bi-eye';
+    });
+  });
+</script>
+{% endblock %}

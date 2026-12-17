@@ -1,0 +1,544 @@
+{
+ "gerado_por": "nexo_compiler/preparar_bases.py",
+ "versao_ontologia": "2026.12.05-4",
+ "fontes": {
+  "own-pt": {
+   "versao": "2026.04.07",
+   "url": "https://github.com/own-pt/openWordnet-PT/releases/download/v1.1.0/own-pt-2026.04.07.tar.xz",
+   "sha256": "e3ce20e76d1467fb3a430e6ca41521e041231d26639e30ffeba886caa2dfc5f1",
+   "licenca": "CC BY 4.0"
+  },
+  "own-en": {
+   "versao": "2026.04.07",
+   "url": "https://github.com/own-pt/openWordnet-PT/releases/download/v1.1.0/own-en-2026.04.07.tar.xz",
+   "sha256": "cd87c2e76270bd1947d6d5c8e8eaf3259c052b1975fb86bc45b8b9a5834707e4",
+   "licenca": "CC BY 4.0 (derivado da Princeton WordNet 3.0)"
+  },
+  "ontopt": {
+   "versao": "0.6",
+   "url": "https://ontopt.dei.uc.pt/recursos/OntoPTv0.6_n3.zip",
+   "sha256": "f89e7486b883c1a95166bb24874b18a581efc1c0187e88619659f4ff6b61f5a3",
+   "licenca": "CC BY 3.0"
+  }
+ },
+ "atomos": {
+  "CANCELAMENTO": {
+   "en": {
+    "annulment": [
+     "own-en:00231887-n"
+    ],
+    "cancellation": [
+     "own-en:00232386-n"
+    ]
+   },
+   "pt": {
+    "anulacao": [
+     "own-pt:00231887-n"
+    ],
+    "anulamento": [
+     "own-pt:00231887-n"
+    ],
+    "cancelacao": [
+     "ontopt:28966-n"
+    ],
+    "canceladura": [
+     "ontopt:28966-n"
+    ],
+    "cancelamento": [
+     "ontopt:28966-n",
+     "own-pt:00232386-n"
+    ],
+    "estorno": [
+     "own-pt:00232604-n"
+    ]
+   }
+  },
+  "CLIENTE": {
+   "en": {
+    "client": [
+     "own-en:09984659-n"
+    ],
+    "customer": [
+     "own-en:09984659-n"
+    ]
+   },
+   "pt": {
+    "cliente": [
+     "own-pt:09984659-n"
+    ],
+    "comprador": [
+     "own-pt:09984659-n"
+    ],
+    "consumidor": [
+     "own-pt:09984659-n"
+    ],
+    "fregues": [
+     "own-pt:09984659-n"
+    ]
+   }
+  },
+  "CODIGO": {
+   "en": {
+    "identifier": [
+     "own-en:07270601-n"
+    ]
+   },
+   "pt": {
+    "identificador": [
+     "own-pt:07270601-n"
+    ]
+   }
+  },
+  "COMPRA": {
+   "en": {
+    "buy": [
+     "own-en:02207206-v"
+    ],
+    "buying": [
+     "own-en:00081572-n"
+    ],
+    "procurement": [
+     "own-en:00083729-n"
+    ],
+    "purchase": [
+     "own-en:00079018-n",
+     "own-en:02207206-v",
+     "own-en:13253612-n"
+    ],
+    "purchasing": [
+     "own-en:00081572-n"
+    ]
+   },
+   "pt": {
+    "adquirir": [
+     "own-pt:02207206-v"
+    ],
+    "aprovisionamento": [
+     "own-pt:00083729-n"
+    ],
+    "aquisicao": [
+     "ontopt:22291-n",
+     "own-pt:00079018-n",
+     "own-pt:00081572-n",
+     "own-pt:00083729-n",
+     "own-pt:13253612-n"
+    ],
+    "compra": [
+     "ontopt:22291-n",
+     "own-pt:00079018-n",
+     "own-pt:00081572-n",
+     "own-pt:13253612-n"
+    ],
+    "comprar": [
+     "own-pt:02207206-v"
+    ],
+    "compras": [
+     "own-pt:00083729-n"
+    ]
+   }
+  },
+  "CUSTO": {
+   "en": {
+    "cost": [
+     "own-en:13275847-n"
+    ]
+   },
+   "pt": {
+    "custo": [
+     "own-pt:13275847-n"
+    ],
+    "custos": [
+     "own-pt:13275847-n"
+    ]
+   }
+  },
+  "DATA": {
+   "en": {
+    "date": [
+     "own-en:15159819-n"
+    ]
+   },
+   "pt": {
+    "data": [
+     "own-pt:15159819-n"
+    ]
+   }
+  },
+  "DESCONTO": {
+   "en": {
+    "discount": [
+     "own-en:00362103-n",
+     "own-en:13274597-n",
+     "own-en:13282275-n"
+    ],
+    "rebate": [
+     "own-en:13282275-n"
+    ]
+   },
+   "pt": {
+    "abatimento": [
+     "ontopt:25193-n",
+     "own-pt:00362103-n",
+     "own-pt:13282275-n"
+    ],
+    "desconto": [
+     "ontopt:25193-n",
+     "own-pt:00362103-n",
+     "own-pt:13274597-n",
+     "own-pt:13282275-n"
+    ],
+    "disconto": [
+     "ontopt:25193-n",
+     "own-pt:00362103-n"
+    ]
+   }
+  },
+  "DESCRICAO": {
+   "en": {
+    "description": [
+     "own-en:06724763-n"
+    ]
+   },
+   "pt": {
+    "descricao": [
+     "own-pt:06724763-n"
+    ]
+   }
+  },
+  "DEVOLUCAO": {
+   "pt": {
+    "devolucao": [
+     "ontopt:26610-n"
+    ],
+    "reembolso": [
+     "ontopt:26610-n"
+    ]
+   }
+  },
+  "ESTOQUE": {
+   "en": {
+    "inventory": [
+     "own-en:04321534-n"
+    ],
+    "stock": [
+     "own-en:04321534-n",
+     "own-en:13367070-n"
+    ]
+   },
+   "pt": {
+    "estoque": [
+     "own-pt:04321534-n",
+     "own-pt:13367070-n"
+    ],
+    "inventario": [
+     "own-pt:04321534-n"
+    ]
+   }
+  },
+  "FATURAMENTO": {
+   "en": {
+    "revenue": [
+     "own-en:13256691-n"
+    ]
+   },
+   "pt": {
+    "faturamento": [
+     "own-pt:13256691-n"
+    ]
+   }
+  },
+  "FORNECEDOR": {
+   "en": {
+    "provider": [
+     "own-en:10677271-n"
+    ],
+    "supplier": [
+     "own-en:10677271-n"
+    ],
+    "vendor": [
+     "own-en:10577284-n"
+    ]
+   },
+   "pt": {
+    "abastecedor": [
+     "ontopt:25036-n",
+     "ontopt:26071-n"
+    ],
+    "fornecedor": [
+     "ontopt:25036-n",
+     "ontopt:26071-n",
+     "own-pt:10577284-n",
+     "own-pt:10677271-n"
+    ],
+    "provedor": [
+     "ontopt:25036-n",
+     "own-pt:10677271-n"
+    ]
+   }
+  },
+  "NOME": {
+   "en": {
+    "appellation": [
+     "own-en:06338908-n"
+    ],
+    "denomination": [
+     "own-en:06338908-n"
+    ],
+    "designation": [
+     "own-en:06338908-n"
+    ]
+   },
+   "pt": {
+    "denominacao": [
+     "own-pt:06338908-n"
+    ],
+    "nome": [
+     "own-pt:06338908-n"
+    ]
+   }
+  },
+  "NOTA": {
+   "en": {
+    "invoice": [
+     "own-en:06516955-n"
+    ]
+   },
+   "pt": {
+    "factura": [
+     "own-pt:06516955-n"
+    ],
+    "facturas": [
+     "own-pt:06516955-n"
+    ],
+    "fatura": [
+     "own-pt:06516955-n"
+    ]
+   }
+  },
+  "PRECO": {
+   "en": {
+    "price": [
+     "own-en:13303315-n"
+    ]
+   },
+   "pt": {
+    "preco": [
+     "own-pt:13303315-n"
+    ]
+   }
+  },
+  "PRODUTO": {
+   "en": {
+    "commodity": [
+     "own-en:03076708-n"
+    ],
+    "item": [
+     "own-en:06482401-n"
+    ],
+    "merchandise": [
+     "own-en:03748886-n"
+    ],
+    "product": [
+     "own-en:03748886-n"
+    ],
+    "ware": [
+     "own-en:03748886-n"
+    ]
+   },
+   "pt": {
+    "artigo": [
+     "ontopt:21507-n",
+     "own-pt:02745091-n",
+     "own-pt:03076708-n",
+     "own-pt:03748886-n"
+    ],
+    "item": [
+     "own-pt:06482401-n"
+    ],
+    "mercadoria": [
+     "ontopt:21507-n",
+     "own-pt:02745091-n",
+     "own-pt:03076708-n",
+     "own-pt:03748886-n"
+    ],
+    "produto": [
+     "ontopt:21507-n",
+     "own-pt:03076708-n",
+     "own-pt:03748886-n"
+    ]
+   }
+  },
+  "QUANTIDADE": {
+   "en": {
+    "quantity": [
+     "own-en:00033615-n"
+    ]
+   },
+   "pt": {
+    "quantidade": [
+     "own-pt:00033615-n"
+    ],
+    "quantitativo": [
+     "own-pt:00033615-n"
+    ]
+   }
+  },
+  "SITUACAO": {
+   "en": {
+    "status": [
+     "own-en:13920835-n"
+    ]
+   },
+   "pt": {
+    "situacao": [
+     "own-pt:13920835-n"
+    ]
+   }
+  },
+  "TOTAL": {
+   "en": {
+    "aggregate": [
+     "own-en:04353803-n"
+    ],
+    "amount": [
+     "own-en:05861067-n",
+     "own-en:13331198-n"
+    ],
+    "sum": [
+     "own-en:04353803-n",
+     "own-en:05861067-n",
+     "own-en:13331198-n"
+    ],
+    "total": [
+     "own-en:04353803-n",
+     "own-en:05861067-n"
+    ],
+    "totality": [
+     "own-en:04353803-n"
+    ]
+   },
+   "pt": {
+    "cifra": [
+     "ontopt:22621-n"
+    ],
+    "importancia": [
+     "ontopt:22621-n"
+    ],
+    "monta": [
+     "ontopt:22621-n"
+    ],
+    "montante": [
+     "ontopt:22621-n",
+     "ontopt:22842-n",
+     "own-pt:05861067-n"
+    ],
+    "quantia": [
+     "ontopt:22621-n",
+     "ontopt:22842-n"
+    ],
+    "soma": [
+     "ontopt:22621-n",
+     "own-pt:04353803-n",
+     "own-pt:05861067-n"
+    ],
+    "totalidade": [
+     "own-pt:04353803-n"
+    ]
+   }
+  },
+  "VALOR": {
+   "en": {
+    "value": [
+     "own-en:13413493-n"
+    ]
+   },
+   "pt": {
+    "valor": [
+     "own-pt:13413493-n"
+    ]
+   }
+  },
+  "VENDA": {
+   "en": {
+    "sale": [
+     "own-en:01114824-n",
+     "own-en:01117541-n"
+    ],
+    "sell": [
+     "own-en:02242464-v"
+    ],
+    "selling": [
+     "own-en:01113068-n"
+    ],
+    "vend": [
+     "own-en:02302817-v"
+    ]
+   },
+   "pt": {
+    "venda": [
+     "own-pt:01113068-n",
+     "own-pt:01114824-n",
+     "own-pt:01117541-n"
+    ],
+    "vender": [
+     "own-pt:02242464-v",
+     "own-pt:02302817-v"
+    ]
+   }
+  },
+  "VENDEDOR": {
+   "en": {
+    "salesperson": [
+     "own-en:10548681-n"
+    ]
+   },
+   "pt": {
+    "vendedor": [
+     "own-pt:10548681-n"
+    ]
+   }
+  }
+ },
+ "expressoes": {
+  "DESCRICAO": {
+   "en": {
+    "verbal description": [
+     "own-en:06724763-n"
+    ]
+   }
+  },
+  "PRODUTO": {
+   "en": {
+    "article of commerce": [
+     "own-en:02745091-n"
+    ],
+    "trade good": [
+     "own-en:03076708-n"
+    ]
+   },
+   "pt": {
+    "artigo de comercio": [
+     "own-pt:02745091-n"
+    ],
+    "objecto posto a venda": [
+     "own-pt:03076708-n"
+    ]
+   }
+  },
+  "TOTAL": {
+   "en": {
+    "amount of money": [
+     "own-en:13331198-n"
+    ],
+    "sum of money": [
+     "own-en:13331198-n"
+    ]
+   }
+  }
+ },
+ "lacunas": [
+  "DEVOLUCAO: o OpenWordNet-PT só tem 'devolução' como transferência de poder; o sentido comercial vem do Onto.PT (synset 26610-n, curado) e das sementes da ontologia.",
+  "CODIGO: nenhum synset do OpenWordNet-PT traz 'código' como código de produto; vem das sementes da ontologia (o synset 07270601-n dá 'identificador').",
+  "DESCRICAO: 'designação' (descrição do artigo, uso de Portugal) não está em nenhum synset revisado; entra pelas sementes da ontologia."
+ ]
+}

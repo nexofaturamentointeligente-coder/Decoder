@@ -1,0 +1,7 @@
+-r requirements.txt
+PyYAML==6.0.3
+# Contratos de templates, escape e geração do PDF.
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+# Chromium/Playwright somente para regressões de navegador em teste e CI.
+playwright==1.56.0

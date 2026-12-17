@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{# WhatsApp comercial: sem número válido no config, o bloco "Atendimento comercial" fica como antes. #}
+{% set wa = m.numero_whatsapp(config.WHATSAPP_EMPRESA_NUMERO) %}
+{% block title %}Como obter acesso — NEXO{% endblock %}
+{% block page_title %}Como obter acesso{% endblock %}
+{% block content %}
+<div class="auth-card" style="max-width: 720px; margin: 0 auto; text-align: left;">
+    <div class="auth-brand" style="text-align: center;">
+        <div class="auth-logo"><img src="{{ url_for('static', filename='img/nexo-cubo-brilho.png') }}" alt="" width="253" height="279" decoding="async"></div>
+        <p class="auth-eyebrow">NEXO <span>Faturamento Inteligente</span></p>
+        <div>
+            <h1 class="auth-title">Como obter acesso ao NEXO</h1>
+            <p class="auth-sub">Um processo acompanhado pela equipe, desde os primeiros relatórios.</p>
+        </div>
+    </div>
+    <ol style="padding-left: 1.4rem; line-height: 1.7;">
+        <li class="mb-3"><strong>Entenda o plano para sua loja.</strong> Converse com a equipe sobre as necessidades da sua loja e a frequência de acompanhamento.</li>
+        <li class="mb-3"><strong>Combine a contratação com a equipe.</strong> A equipe NEXO alinha o atendimento e configura o acesso da empresa. Não há contratação ou cadastro automático nesta página.</li>
+        <li class="mb-3"><strong>Envie seus relatórios pelo portal.</strong> Após a liberação do acesso, envie os arquivos de vendas e compras. A equipe valida o processamento e revisa o parecer antes da publicação.</li>
+    </ol>
+    <div class="alert alert-secondary" role="note">
+        <h2 style="font-size: 1rem;">Atendimento comercial</h2>
+        {%- if wa %}
+        <p>Fale com a equipe NEXO pelo WhatsApp para contratar um plano ou tirar dúvidas antes de começar.</p>
+        <div class="d-flex flex-wrap gap-2">
+            {{ m.link_whatsapp(wa, m.whatsapp_textos.contratar, 'Contratar pelo WhatsApp', classe='btn-nexo') }}
+            {{ m.link_whatsapp(wa, m.whatsapp_textos.duvidas, 'Tirar dúvidas pelo WhatsApp', classe='btn-ghost') }}
+        </div>
+        {%- else %}
+        <p class="mb-0">O canal oficial de contratação ainda não foi publicado. Esta página será atualizada quando o atendimento estiver disponível.</p>
+        {%- endif %}
+    </div>
+    <p>Já recebeu seu acesso? Entre com as credenciais fornecidas pela equipe.</p>
+    <div class="d-flex flex-column flex-sm-row gap-2 justify-content-center">
+        <a href="{{ url_for('auth.login') }}" class="btn-nexo">Acessar Portal</a>
+        <a href="{{ url_for('index') }}#planos" class="btn-ghost">Conhecer os planos</a>
+    </div>
+</div>
+{% if not current_user.is_authenticated %}
+<p class="auth-tagline">Nexo: inteligência que apoia suas decisões comerciais.</p>
+{% endif %}
+{% endblock %}

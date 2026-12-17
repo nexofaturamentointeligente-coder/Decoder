@@ -1,0 +1,100 @@
+{% extends "auth/_layout.html" %}
+{% block title %}Primeiro acesso — NEXO{% endblock %}
+
+{% from "auth/_painel.html" import painel_acesso %}
+{% block content %}
+{% call painel_acesso() %}
+<div class="auth-card">
+    <div class="access-heading">
+        <h1 class="auth-title">Defina sua senha</h1>
+        <p class="auth-sub">Você entrou com uma senha temporária. Crie sua senha pessoal para continuar.</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.primeiro_acesso') }}" data-envio-unico>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="auth-flash-stack" aria-live="polite">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ 'danger' if category == 'error' else category }}" role="alert">{{ message }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endwith %}
+
+        <div class="mb-3">
+            <label for="nova_senha" class="nexo-label">Nova senha</label>
+            <div class="password-field">
+                <input type="password" name="nova_senha" id="nova_senha" class="form-control"
+                       minlength="12" required autofocus autocomplete="new-password" aria-describedby="nova_senha_dica">
+                <button type="button" class="password-toggle" data-toggle-pw="nova_senha" aria-label="Mostrar senha" title="Mostrar senha">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+            </div>
+            <p class="field-hint mt-1 mb-0" id="nova_senha_dica">Mínimo de 12 caracteres; pode ser uma frase. Não use seu nome, seu e-mail nem a senha temporária.</p>
+        </div>
+        <div class="mb-4">
+            <label for="confirma_senha" class="nexo-label">Confirme a nova senha</label>
+            <div class="password-field">
+                <input type="password" name="confirma_senha" id="confirma_senha" class="form-control"
+                       placeholder="Repita a senha" minlength="12" required autocomplete="new-password">
+                <button type="button" class="password-toggle" data-toggle-pw="confirma_senha" aria-label="Mostrar senha" title="Mostrar senha">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+        <button type="submit" class="btn-nexo auth-submit w-100 justify-content-center">
+            Salvar e acessar <i class="bi bi-arrow-right"></i>
+        </button>
+    </form>
+
+    {# SEC-002: sair é POST + CSRF (o GET do endereço apenas confirma). #}
+    <form method="POST" action="{{ url_for('auth.logout') }}" class="auth-aside text-center mt-4 mb-0" style="font-size:0.88rem;color:var(--text-muted);">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn-link-dim"><i class="bi bi-box-arrow-right"></i> Sair</button>
+    </form>
+</div>
+<p class="auth-tagline">Sua senha é pessoal e intransferível.</p>
+{% endcall %}
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ csp_nonce }}">
+  document.querySelectorAll('[data-toggle-pw]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var inp = document.getElementById(btn.getAttribute('data-toggle-pw'));
+      var ic = btn.querySelector('i');
+      if (!inp) return;
+      var mostrar = inp.type === 'password';
+      inp.type = mostrar ? 'text' : 'password';
+      var rotulo = mostrar ? 'Ocultar senha' : 'Mostrar senha';
+      btn.setAttribute('aria-label', rotulo);
+      btn.setAttribute('title', rotulo);
+      if (ic) ic.className = mostrar ? 'bi bi-eye-slash' : 'bi bi-eye';
+    });
+  });
+  /* Um envio por vez (o data-envio-unico do base.html não chega a estas telas): um segundo toque
+     chegaria com o link já usado, ou com a sessão já renovada, e mostraria erro com a senha salva.
+     Libera em 10 s ou quando o navegador devolve a página pelo Voltar. */
+  document.querySelectorAll('form[data-envio-unico]').forEach(function (form) {
+    form.addEventListener('submit', function (evento) {
+      if (form.dataset.enviado) { evento.preventDefault(); return; }
+      form.dataset.enviado = '1';
+      var botao = form.querySelector('button[type="submit"]');
+      if (botao) botao.disabled = true;
+      window.setTimeout(function () {
+        delete form.dataset.enviado;
+        if (botao) botao.disabled = false;
+      }, 10000);
+    });
+  });
+  window.addEventListener('pageshow', function (evento) {
+    if (!evento.persisted) return;
+    document.querySelectorAll('form[data-envio-unico]').forEach(function (form) {
+      delete form.dataset.enviado;
+      var botao = form.querySelector('button[type="submit"]');
+      if (botao) botao.disabled = false;
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% import "admin/_leads_macros.html" as lm %}
+
+{% block title %}{{ lead.nome_loja }} · Avaliação de Cenário — NEXO Admin{% endblock %}
+{% block page_title %}Avaliação de Cenário{% endblock %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/leads-painel.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1 class="text-break">{{ lead.nome_loja }}</h1>
+        <p class="sub text-break">{{ lead.nome_contato }} · <span class="t-email">{{ lead.email }}</span>{% if lead.whatsapp %} · WhatsApp {{ lm.whatsapp(lead.whatsapp, lead.nome_contato) }}{% endif %}</p>
+        {%- if lead.origem == 'site' %}
+        <p class="sub text-break"><span class="nexo-badge b-purple"><span class="dot"></span>Site</span> Raio-X público · protocolo {{ lead.protocolo }}{% if lead.plano_interesse %} · plano de interesse: {{ rotulos_planos_interesse.get(lead.plano_interesse, lead.plano_interesse) }}{% endif %}{% if lead.faixa_faturamento %} · faturamento: {{ rotulos_faixas_faturamento.get(lead.faixa_faturamento, lead.faixa_faturamento) }}{% endif %}</p>
+        {%- if lead.dificuldade %}
+        <p class="sub text-break">Principal dificuldade: {{ lead.dificuldade }}</p>
+        {%- endif %}
+        {%- endif %}
+    </div>
+    <div class="page-head-actions">
+        <a href="{{ url_for('leads.lista') }}" class="btn-ghost"><i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar aos leads</a>
+        {% if situacao == 'atual' %}<a href="{{ url_for('leads.diagnostico_json', lead_id=lead.id) }}" class="btn-ghost"><i class="bi bi-filetype-json" aria-hidden="true"></i> Diagnóstico em JSON</a>{% endif %}
+    </div>
+</div>
+
+{#- O aceite dos termos que o visitante deu na landing (aceite_documento_lead, gravado pelo microsserviço do Raio-X).
+    Sem a tabela no banco (aceites_termos nulo), o bloco não aparece; no lead do site sem aceite, aparece o aviso. #}
+{% set aceite_lido = aceites_termos is defined and aceites_termos is not none %}
+{% if aceite_lido and (aceites_termos or lead.origem == 'site') %}
+<section class="nexo-card mb-4" aria-labelledby="aceiteTitulo">
+    <div class="nexo-card-head">
+        <div>
+            <h2 id="aceiteTitulo"><i class="bi bi-file-earmark-check text-purple" aria-hidden="true"></i> Aceite dos termos</h2>
+            <p class="sub">Versões que o visitante leu e aceitou no pré-cadastro do site, com a data e a hora (horário de Brasília) e o IP de onde veio o envio.</p>
+        </div>
+    </div>
+    <div class="nexo-card-body">
+        {% if aceites_termos %}
+        <ul class="list-unstyled mb-0">
+            {% for aceite in aceites_termos %}
+            <li class="{{ 'mb-3' if not loop.last else '' }}">
+                <strong class="text-break">{{ aceite.documento }} {{ aceite.versao }}</strong>
+                <br><small>Aceito em {{ m.horario(aceite.aceito_em) }}</small>
+                <br><small class="t-mut text-break">{% if aceite.ip %}IP {{ aceite.ip }}{% else %}IP não registrado{% endif %}</small>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="t-mut mb-0">Nenhum aceite registrado: este lead não passou pelo aceite dos Termos de Uso e da Política de Privacidade do pré-cadastro.</p>
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+
+{#- As planilhas que o lead enviou pela landing (só o lead do microsserviço do Raio-X) e o diagnóstico completo, os
+    mesmos do painel lateral da lista (templates/admin/_lead_painel.html). #}
+{% include "admin/_lead_planilhas.html" %}
+{% include "admin/_lead_diagnostico.html" %}
+
+<section class="nexo-card mb-4" aria-labelledby="refazerTitulo">
+    <div class="nexo-card-head">
+        <div>
+            <h2 id="refazerTitulo"><i class="bi bi-arrow-repeat text-purple" aria-hidden="true"></i> Refazer a avaliação</h2>
+            <p class="sub">Refazer a triagem usa os dados gravados, as regras atuais ({{ versao_triagem_atual }}; a deste lead é {{ lead.versao_triagem or 'sem versão' }}) e os limiares gravados no lead; um novo envio troca os dados do lead pelos dos relatórios enviados.</p>
+        </div>
+    </div>
+    <div class="nexo-card-body">
+        {% if linhas_pdv and lead.status != 'expirado' and situacao != 'expirado' and linhas_atuais %}
+        <form method="POST" action="{{ url_for('leads.retriar', lead_id=lead.id) }}" class="mb-4" data-envio-unico>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-ghost"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Refazer a triagem</button>
+        </form>
+        {% endif %}
+        {% if lead.status != 'convertido' %}
+        {% set teto_bytes = config.MAX_CONTENT_LENGTH or 20971520 %}
+        <form method="POST" action="{{ url_for('leads.reenviar', lead_id=lead.id) }}" enctype="multipart/form-data" data-envio-unico data-envio-longo>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="dropzone" data-dz data-dz-multiplo data-max-arquivos="{{ max_arquivos }}" data-max-bytes="{{ teto_bytes }}">
+                <div class="dz-icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></div>
+                <div class="dz-estado" id="dzEstadoReenvio" data-dz-estado data-vazio=""></div>
+                <div class="dz-title" id="dzNomeReenvio" data-dz-label data-vazio="Arraste os relatórios ou clique para selecionar">Arraste os relatórios ou clique para selecionar</div>
+                <div class="dz-hint" id="dzHintReenvio">De 1 a {{ max_arquivos }} arquivos .csv, .xlsx, .xls ou .xml (Planilha XML 2003), até {{ teto_bytes // 1048576 }} MB somados.</div>
+                <div class="dz-erro" data-dz-erro role="alert"></div>
+                <input type="file" name="arquivos" accept=".csv,.xlsx,.xls,.xml" multiple data-dz-input
+                       aria-labelledby="refazerTitulo dzEstadoReenvio dzNomeReenvio" aria-describedby="dzHintReenvio">
+            </label>
+            <div class="form-check mt-3">
+                <input class="form-check-input" type="checkbox" id="reenvioAutorizacao" name="autorizacao" value="1" required>
+                <label class="form-check-label" for="reenvioAutorizacao">O lead autorizou o uso destes relatórios nesta avaliação.</label>
+            </div>
+            <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" id="reenvioAvisoWhatsapp" name="aviso_whatsapp" value="1" aria-describedby="reenvioAvisoWhatsappDica">
+                <label class="form-check-label" for="reenvioAvisoWhatsapp">O lead aceitou receber pelo WhatsApp o aviso de que a avaliação ficou pronta.</label>
+                <p class="field-hint mt-1 mb-0" id="reenvioAvisoWhatsappDica">Opcional. Sem esta confirmação, nenhuma mensagem é enviada ao lead.</p>
+            </div>
+            <button type="submit" class="btn-nexo mt-3"><i class="bi bi-activity" aria-hidden="true"></i> Avaliar com os novos relatórios</button>
+        </form>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/planos.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/leads-painel.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{# WhatsApp comercial ao lado do pedido de mudança; sem número válido, a tela fica como antes. #}
+{% set wa = m.numero_whatsapp(config.WHATSAPP_EMPRESA_NUMERO) %}
+
+{% block title %}{{ funcionalidade.nome }} — NEXO{% endblock %}
+{# O nome completo continua no título da página e no h1, inclusive em telas pequenas. #}
+{% block page_title %}<span title="{{ funcionalidade.nome }}">Acesso ao recurso</span>{% endblock %}
+
+{% block content %}
+{# Resposta de @requer_funcionalidade (entitlements.py): 403 por plano ou assinatura, 503 sem o
+   esquema dos planos. Nenhum dado do recurso pedido chega aqui. #}
+<div class="page-head">
+    <div>
+        <h1>{{ funcionalidade.nome }}</h1>
+        <p class="sub">Recurso liberado conforme o plano da sua empresa.</p>
+    </div>
+</div>
+
+<div class="nexo-card">
+    <div class="empty-state">
+        <div class="es-icon"><i class="bi bi-lock" aria-hidden="true"></i></div>
+        <h3>{% if plano_necessario %}Disponível a partir do plano {{ plano_necessario.nome }}.{% else %}{{ mensagem }}{% endif %}</h3>
+        {% if plano_atual %}<p>Seu plano atual: <strong>{{ plano_atual.nome }}</strong>.</p>{% endif %}
+        <div class="d-flex flex-wrap gap-2 justify-content-center mt-3">
+            {% if url_upgrade %}
+            <a href="{{ url_upgrade }}" class="btn-nexo"><i class="bi bi-arrow-up-circle" aria-hidden="true"></i> {{ ('Conhecer o plano ' ~ plano_necessario.nome) if plano_necessario else 'Falar com a equipe NEXO' }}</a>
+            {%- if wa %}
+            {%- if codigo == 'assinatura_inativa' %}
+            {{ m.link_whatsapp(wa, m.whatsapp_textos.suporte, 'Falar pelo WhatsApp') }}
+            {%- elif plano_necessario %}
+            {{ m.link_whatsapp(wa, m.whatsapp_textos.mudar_plano, 'Mudar de plano pelo WhatsApp') }}
+            {%- else %}
+            {{ m.link_whatsapp(wa, m.whatsapp_textos.duvidas, 'Tirar dúvidas pelo WhatsApp') }}
+            {%- endif %}
+            {%- endif %}
+            {% elif codigo == 'verificacao_indisponivel' %}
+            <a href="{{ request.path }}" class="btn-nexo"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Tentar novamente</a>
+            {% endif %}
+            <a href="{{ url_for('cliente.dashboard') }}" class="btn-ghost"><i class="bi bi-speedometer2" aria-hidden="true"></i> Visão Geral</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

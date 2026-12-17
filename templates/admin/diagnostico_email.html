@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+
+{% block title %}Diagnóstico de e-mail — NEXO Admin{% endblock %}
+{% block page_title %}Diagnóstico de e-mail{% endblock %}
+
+{% set d = diagnostico %}
+{% set rotulos_estado = {
+    'DESATIVADO': ('Desativado', 'b-muted'),
+    'SEM_DESTINATARIO': ('Sem destinatário', 'b-muted'),
+    'AGENDADO': ('Agendado', 'b-info'),
+    'ACEITO_PELO_PROVEDOR': ('Aceito pelo provedor', 'b-green'),
+    'FALHA_NO_ENVIO': ('Falha no envio', 'b-red'),
+} %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Diagnóstico de e-mail</h1>
+        <p class="sub">Configuração do envio de e-mails transacionais (ativação, recuperação de senha, avisos) e envios recentes. Nenhum segredo é exibido.</p>
+    </div>
+    <div class="page-head-actions">
+        <a href="{{ url_for('admin.dashboard') }}" class="btn-ghost"><i class="bi bi-arrow-left"></i> Dashboard</a>
+    </div>
+</div>
+
+{% if d.pendencias %}
+{% for p in d.pendencias %}
+<div class="aviso-contrato {{ 'is-perigo' if p.bloqueante else 'is-alerta' }}" role="status">
+    <i class="bi {{ 'bi-x-octagon' if p.bloqueante else 'bi-exclamation-triangle' }}" aria-hidden="true"></i>
+    <div>
+        <strong>{{ 'Impede o envio' if p.bloqueante else 'Atenção' }}</strong>
+        <p>{{ p.texto }}</p>
+    </div>
+</div>
+{% endfor %}
+{% elif conexao_smtp and not conexao_smtp.ok and d.transporte != 'brevo' %}
+<div class="aviso-contrato is-perigo" role="status">
+    <i class="bi bi-x-octagon" aria-hidden="true"></i>
+    <div>
+        <strong>A última conexão com o servidor SMTP falhou.</strong>
+        <p>{{ conexao_smtp.descricao or 'Erro inesperado na conexão' }}. O detalhe está em "Conexão com o servidor SMTP", abaixo.</p>
+    </div>
+</div>
+{% else %}
+<div class="aviso-contrato" role="status">
+    <i class="bi bi-check-circle" aria-hidden="true"></i>
+    <div>
+        <strong>Nenhuma pendência detectada na configuração.</strong>
+        <p>Configuração correta não prova a entrega: confirme com o envio de teste abaixo, etapa por etapa.</p>
+    </div>
+</div>
+{% endif %}
+
+<div class="nexo-card mb-4">
+    <div class="nexo-card-head">
+        <div>
+            <h2><i class="bi bi-envelope text-purple"></i> Configuração atual</h2>
+            <p class="sub">{% if d.ambiente_local %}Lida do .env quando o servidor iniciou: depois de alterar o arquivo, reinicie o servidor{% else %}Lida das variáveis de ambiente quando o servidor iniciou{% endif %}</p>
+        </div>
+    </div>
+    <div class="nexo-card-body">
+        <dl class="dados-contrato">
+            <div><dt>Envio de e-mail</dt><dd>{% if not d.ativo %}<span class="nexo-badge b-red">DESATIVADO</span>{% elif d.bloqueante %}<span class="nexo-badge b-red">BLOQUEADO</span> o envio não sai até resolver a pendência acima{% else %}<span class="nexo-badge b-green">ATIVO</span>{% endif %}</dd></div>
+            <div><dt>Transporte</dt><dd>{{ d.transporte_rotulo }}</dd></div>
+            {% if d.ambiente_local %}
+            <div class="dado-largo"><dt>Arquivo .env lido por este servidor</dt><dd class="text-break">{{ d.arquivo_env }}{% if d.arquivo_env_existe %} <span class="nexo-badge b-green">encontrado</span>{% else %} <span class="nexo-badge b-amber">não encontrado</span>{% endif %}<br><span class="t-mut">Uma variável já definida no terminal tem prioridade sobre o arquivo.</span></dd></div>
+            {% endif %}
+            {% if d.transporte != 'brevo' %}
+            <div><dt>Servidor SMTP (MAIL_SERVER:MAIL_PORT)</dt><dd class="text-break">{{ d.smtp_endereco }}</dd></div>
+            <div><dt>Segurança da conexão</dt><dd>{{ d.smtp_seguranca }}</dd></div>
+            <div><dt>Usuário (MAIL_USERNAME)</dt><dd>{% if d.smtp_usuario %}{{ m.email(d.smtp_usuario) }}{% else %}<span class="nexo-badge b-red">NÃO DEFINIDO</span>{% endif %}</dd></div>
+            <div><dt>Senha ou token (MAIL_PASSWORD)</dt><dd>{% if d.smtp_senha_definida %}Definida (nunca é exibida){% else %}<span class="nexo-badge b-red">NÃO DEFINIDA</span>{% endif %}</dd></div>
+            {% endif %}
+            <div><dt>Remetente (MAIL_DEFAULT_SENDER)</dt><dd>{% if d.remetente_email %}{{ d.remetente_nome or '' }} {{ m.email(d.remetente_email) }}{% else %}—{% endif %}</dd></div>
+            {% if d.chave_presente %}
+            <div><dt>Chave do Brevo</dt><dd>
+                {% if d.chave_formato == 'api' %}Definida — formato de chave de API (xkeysib-)
+                {% elif d.chave_formato == 'smtp' %}<span class="nexo-badge b-red">CHAVE SMTP</span> use uma chave de API
+                {% else %}Definida — formato não reconhecido{% endif %}
+            </dd></div>
+            <div><dt>Endpoint da API</dt><dd>{% if d.api_host %}{{ d.api_host }} {{ '(https)' if d.api_https else '(sem https)' }}{% else %}—{% endif %}</dd></div>
+            {% else %}
+            <div><dt>API do Brevo (BREVO_API_KEY, opcional)</dt><dd>Não definida</dd></div>
+            {% endif %}
+            <div><dt>Origem dos links nos e-mails</dt><dd class="text-break">{{ d.origem_publica or '—' }}{% if d.origem_local %}<br><span class="t-mut">Endereço local: os links dos e-mails só abrem neste computador.</span>{% endif %}</dd></div>
+            <div><dt>Prazo por tentativa</dt><dd>{{ d.prazo_segundos|round(1) }} s</dd></div>
+            <div><dt>Aviso de falha no sininho</dt><dd>{{ 'Ligado' if d.alerta_admin else 'Desligado' }}</dd></div>
+        </dl>
+    </div>
+</div>
+
+{% if d.transporte != 'brevo' %}
+<div class="nexo-card mb-4">
+    <div class="nexo-card-head">
+        <div>
+            <h2><i class="bi bi-plug text-purple"></i> Conexão com o servidor SMTP</h2>
+            <p class="sub">{% if d.smtp_seguranca == 'Sem criptografia' %}O teste abre a conexão e faz o login sem criptografia, sem enviar nenhuma mensagem{% else %}O teste abre a conexão, negocia a criptografia e faz o login, sem enviar nenhuma mensagem{% endif %}</p>
+        </div>
+    </div>
+    <div class="nexo-card-body">
+        <dl class="dados-contrato">
+            <div><dt>Status</dt><dd>
+                {% if not conexao_smtp %}<span class="nexo-badge b-muted">NÃO VERIFICADA</span> desde o último início do servidor
+                {% elif conexao_smtp.ok %}<span class="nexo-badge b-green">CONECTADO</span> o servidor aceitou a conexão e o login
+                {% else %}<span class="nexo-badge b-red">FALHA</span> {{ conexao_smtp.descricao or 'erro inesperado na conexão' }}{% if conexao_smtp.codigo %} <span class="t-mono">(SMTP {{ conexao_smtp.codigo }})</span>{% endif %}{% endif %}
+            </dd></div>
+            {% if conexao_smtp %}
+            <div><dt>Última tentativa</dt><dd>{{ conexao_smtp.instante|horario_brasilia }} — {{ 'teste de conexão' if conexao_smtp.origem == 'verificacao' else 'envio de e-mail' }}</dd></div>
+            {% endif %}
+        </dl>
+        {% if d.ativo %}
+        <form method="post" action="{{ url_for('admin.diagnostico_email_conexao') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-ghost"><i class="bi bi-plug" aria-hidden="true"></i> Testar conexão SMTP</button>
+        </form>
+        {% else %}
+        <p class="t-mut mb-0">Preencha {{ d.smtp_faltando|join(' e ') or 'as credenciais' }} {{ 'no .env' if d.ambiente_local else 'nas variáveis de ambiente do servidor' }} e reinicie o servidor para testar a conexão.</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<div class="nexo-card mb-4">
+    <div class="nexo-card-head">
+        <div>
+            <h2><i class="bi bi-send-check text-purple"></i> Envio de teste</h2>
+            <p class="sub">Uma mensagem simples, sem link de acesso, para o seu próprio e-mail ({{ m.email(current_user.email) }})</p>
+        </div>
+    </div>
+    <div class="nexo-card-body">
+        <p class="t-mut mb-2">Cada etapa tem a sua evidência; uma não comprova a seguinte:</p>
+        <ol class="t-mut">
+            <li><strong>O NEXO iniciou o envio</strong> — a linha aparece em “Envios recentes”, com a referência.</li>
+            {% if d.transporte == 'brevo' %}
+            <li><strong>O provedor aceitou</strong> — estado “Aceito pelo provedor” e o ID da mensagem no Brevo.</li>
+            <li><strong>O provedor registrou a entrega</strong> — “Consultar entrega” mostra os eventos do Brevo (ou Brevo → Transacional → Logs, etiqueta <span class="t-mono">nexo-teste</span>).</li>
+            {% else %}
+            <li><strong>O servidor SMTP aceitou</strong> — estado “Aceito pelo provedor”. O SMTP não informa a entrega depois disso.</li>
+            {% endif %}
+            <li><strong>A mensagem chegou</strong> — só você confirma, abrindo a sua caixa de entrada (confira também o spam).</li>
+        </ol>
+        <form method="post" action="{{ url_for('admin.diagnostico_email_teste') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-nexo"><i class="bi bi-send"></i> Enviar e-mail de teste para mim</button>
+        </form>
+    </div>
+</div>
+
+<div class="nexo-card mb-4">
+    <div class="nexo-card-head">
+        <div>
+            <h2><i class="bi bi-clock-history text-purple"></i> Envios recentes</h2>
+            <p class="sub">Desde o último início do servidor (memória do processo; cada reinício zera a lista, e os logs permanecem)</p>
+        </div>
+    </div>
+    {% if envios %}
+    <div class="table-responsive-x">
+        <table class="nexo-table">
+            <thead><tr><th>Quando</th><th>Tipo</th><th>Estado</th><th>Detalhe</th><th>Transporte</th><th>Referência</th></tr></thead>
+            <tbody>
+                {% for e in envios %}
+                {% set r = rotulos_estado.get(e.estado.value if e.estado else '', ('—', 'b-muted')) %}
+                <tr>
+                    <td class="t-mut">{{ e.atualizado_em|horario_brasilia }}</td>
+                    <td>{{ e.rotulo_tipo }}</td>
+                    <td><span class="nexo-badge {{ r[1] }}">{{ r[0] }}</span></td>
+                    <td class="t-mut text-break">{{ e.descricao_categoria or ('aceite não confirma a chegada à caixa de entrada' if e.aceito else '—') }}{% if e.http_status %} <span class="t-mono">(HTTP {{ e.http_status }}{% if e.codigo_provedor %} {{ e.codigo_provedor }}{% endif %})</span>{% elif e.codigo_provedor %} <span class="t-mono">(SMTP {{ e.codigo_provedor }})</span>{% endif %}
+                        {% if e.id_mensagem %}<br><span class="t-mono">ID no Brevo: {{ e.id_mensagem }}</span>{% endif %}
+                        {% if e.eventos_provedor %}
+                        <ul class="list-unstyled mb-0 mt-1" aria-label="Eventos registrados pelo Brevo">
+                            {% for ev in e.eventos_provedor %}<li>{{ ev.rotulo }}{% if ev.data %} — {{ ev.data|horario_brasilia }}{% endif %}</li>{% endfor %}
+                        </ul>
+                        {% endif %}
+                        {% if e.eventos_consultados_em and e.eventos_consulta_ok == false %}<br>A última consulta ao Brevo não foi concluída; tente de novo.
+                        {% elif e.eventos_consultados_em and not e.eventos_provedor %}<br>Nenhum evento registrado pelo Brevo na última consulta.{% endif %}
+                        {% if e.id_mensagem and e.transporte == 'brevo' %}
+                        <form method="post" action="{{ url_for('admin.diagnostico_email_entrega', correlacao=e.correlacao) }}" class="mt-1">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn-ghost btn-sm-x" aria-label="Consultar entrega do envio {{ e.correlacao }}"><i class="bi bi-search" aria-hidden="true"></i> Consultar entrega</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    <td class="t-mut">{{ e.rotulo_transporte }}</td>
+                    <td class="t-mono t-mut">{{ e.correlacao }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state"><div class="es-icon"><i class="bi bi-envelope"></i></div><h3>Nenhum envio desde o último início do servidor.</h3><p>Os próximos envios (e as falhas, com a categoria) aparecem aqui.</p></div>
+    {% endif %}
+</div>
+{% endblock %}

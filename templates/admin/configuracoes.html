@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+
+{% block title %}Configurações — NEXO Admin{% endblock %}
+{% block page_title %}Configurações{% endblock %}
+
+{% block content %}
+<div class="config-pagina">
+<div class="page-head">
+    <div>
+        <h1>Configurações</h1>
+        <p class="sub">Aparência do portal, segurança da conta, e-mail e documentos legais.</p>
+    </div>
+</div>
+
+<nav class="config-atalhos" aria-label="Seções das configurações">
+    <a href="#aparencia" class="btn-ghost btn-sm-x"><i class="bi bi-circle-half" aria-hidden="true"></i> Aparência</a>
+    <a href="#conta-e-email" class="btn-ghost btn-sm-x"><i class="bi bi-shield-lock" aria-hidden="true"></i> Conta e e-mail</a>
+    <a href="#documentos-legais" class="btn-ghost btn-sm-x"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Documentos Legais</a>
+    <a href="{{ url_for('admin.termos_aceites') }}" class="btn-ghost btn-sm-x"><i class="bi bi-person-check" aria-hidden="true"></i> Auditoria de aceites</a>
+</nav>
+
+{% if not esquema_disponivel %}
+<div class="aviso-contrato is-alerta" role="status">
+    <i class="bi bi-database-exclamation" aria-hidden="true"></i>
+    <div>
+        <strong>Falta aplicar a migração destas configurações.</strong>
+        <p>A troca de senha e o status do SMTP já funcionam. Os documentos legais e a cópia de chamados dependem das revisões c7d41e9a2b60 e a8d3f6b91c24 no banco de dados.</p>
+    </div>
+</div>
+{% endif %}
+
+{% include "_aparencia.html" %}
+
+<section class="config-secao" id="conta-e-email" aria-labelledby="titulo-conta">
+    <h2 class="config-secao-titulo" id="titulo-conta">Conta e e-mail</h2>
+    <div class="config-grade config-pares config-admin">
+        <div class="nexo-card">
+            <div class="nexo-card-head">
+                <div>
+                    <h3><i class="bi bi-shield-lock text-purple" aria-hidden="true"></i> Senha do administrador</h3>
+                    <p class="sub">Exige a senha atual. As outras sessões abertas são encerradas{% if envio_ativo %} e você recebe um aviso por e-mail{% endif %}.</p>
+                    <dl class="dados-contrato config-acesso">
+                        <div><dt>E-mail de acesso</dt><dd>{{ m.email(current_user.email) }}</dd></div>
+                    </dl>
+                </div>
+            </div>
+            <div class="nexo-card-body">
+                {% set acao_senha = url_for('admin.configuracoes_senha') %}
+                {% include "_form_senha.html" %}
+            </div>
+        </div>
+
+        <div class="nexo-card">
+            <div class="nexo-card-head">
+                <div>
+                    <h3><i class="bi bi-envelope-paper text-purple" aria-hidden="true"></i> Cópia de novos chamados</h3>
+                    <p class="sub">{% if envio_ativo %}Cada novo chamado é enviado a esta caixa em cópia oculta (BCC). Com o campo vazio, nenhum e-mail sai.{% else %}O envio de e-mail está indisponível: nenhuma cópia sai até ele voltar. Com o envio ativo, cada novo chamado vai a esta caixa em cópia oculta (BCC).{% endif %}</p>
+                </div>
+            </div>
+            <div class="nexo-card-body">
+                <form method="POST" action="{{ url_for('admin.configuracoes_copia_suporte') }}" class="config-form" data-envio-unico>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div>
+                        <label class="nexo-label" for="email_copia">E-mail de destino da cópia</label>
+                        <input type="email" class="form-control" id="email_copia" name="email_copia" value="{{ email_copia or '' }}" maxlength="254" autocomplete="off" placeholder="suporte@empresa.com.br" {{ 'disabled' if not esquema_disponivel }}>
+                    </div>
+                    <div>
+                        <label class="nexo-label" for="senha_confirmacao_copia">Sua senha de administrador</label>
+                        <input type="password" class="form-control" id="senha_confirmacao_copia" aria-describedby="copia-dica" name="senha_confirmacao" autocomplete="current-password" required {{ 'disabled' if not esquema_disponivel }}>
+                    </div>
+                    <p class="field-hint mb-0" id="copia-dica">Alterar a caixa exige sua senha e avisa os administradores.</p>
+                    <button type="submit" class="btn-nexo" {{ 'disabled' if not esquema_disponivel }}><i class="bi bi-check2" aria-hidden="true"></i> Salvar</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="nexo-card config-largo config-smtp">
+            <div class="nexo-card-head"><div><h3><i class="bi bi-plug text-purple" aria-hidden="true"></i> Conexão SMTP</h3></div></div>
+            <div class="nexo-card-body">
+                <dl class="dados-contrato mb-3">
+                    <div class="dado-largo"><dt>Status</dt><dd><span class="nexo-badge {{ smtp.classe }}">{{ smtp.rotulo }}</span> {{ smtp.detalhe }}</dd></div>
+                    {% if smtp.instante %}<div class="dado-largo"><dt>Última tentativa</dt><dd>{{ smtp.instante|horario_brasilia }}</dd></div>{% endif %}
+                    <div><dt>Transporte</dt><dd>{{ smtp.transporte }}</dd></div>
+                    {% if smtp.servidor %}<div><dt>Servidor</dt><dd class="text-break">{{ smtp.servidor }}</dd></div>{% endif %}
+                </dl>
+                <div class="acoes-contrato">
+                    <a href="{{ url_for('admin.diagnostico_email') }}" class="btn-ghost"><i class="bi bi-activity" aria-hidden="true"></i> Abrir diagnóstico de e-mail</a>
+                    {% if smtp.testavel %}
+                    <form method="POST" action="{{ url_for('admin.diagnostico_email_conexao') }}" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-ghost"><i class="bi bi-plug" aria-hidden="true"></i> Testar conexão</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="nexo-card" id="documentos-legais">
+    <div class="nexo-card-head">
+        <div>
+            <h3><i class="bi bi-file-earmark-text text-purple" aria-hidden="true"></i> Documentos Legais</h3>
+            <p class="sub">Termos de Uso e Política de Privacidade, como texto simples. Salvar cria uma versão nova e não apaga a anterior, que fica no histórico como inativa. A versão nova vale na hora na página pública, e os clientes só voltam a navegar no portal depois de aceitá-la; cada aceite fica ligado à versão lida. <a href="{{ url_for('admin.termos_aceites') }}">Ver quem já aceitou</a>.</p>
+        </div>
+    </div>
+    <div class="nexo-card-body">
+        {% for doc in documentos %}
+        {#- O texto vigente fica em modo leitura; o formulário, num <details> ("Editar") que funciona sem
+            JavaScript e já abre com o rascunho recusado (resposta 400) ou sem versão publicada. Salvar nunca
+            sobrescreve: configuracoes_conta.publicar_documento cria a versão seguinte. -#}
+        {% set editor_aberto = rascunho_tipo == doc.tipo or not doc.vigente %}
+        <article class="config-documento" aria-labelledby="documento-{{ doc.tipo }}">
+            <div class="config-documento-topo">
+                <h4 id="documento-{{ doc.tipo }}">{{ doc.rotulo }}</h4>
+                {% if doc.vigente %}<span class="nexo-badge b-purple">Versão vigente: {{ doc.vigente.rotulo_versao }}</span>{% else %}<span class="nexo-badge b-muted">Não publicado</span>{% endif %}
+            </div>
+            {% if doc.vigente %}
+            <p class="field-hint text-break">Publicada em {{ m.horario(doc.vigente.publicado_em) }} por {{ doc.vigente.publicado_por.nome }}.</p>
+            <div class="config-documento-texto" tabindex="0" role="region" aria-label="Texto vigente de {{ doc.rotulo }}, {{ doc.vigente.rotulo_versao }}">{{ doc.vigente.conteudo }}</div>
+            {% elif esquema_disponivel %}
+            <p class="field-hint">Ainda não há texto publicado. Escreva abaixo e salve para publicar a v1.0.</p>
+            {% endif %}
+            {% if esquema_disponivel %}
+            <p class="config-documento-links"><a href="{{ url_documento_publico(doc.tipo) }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver página pública<span class="visually-hidden"> de {{ doc.rotulo }} (abre em nova aba)</span></a></p>
+            {% endif %}
+            <details class="config-editor"{% if editor_aberto %} open{% endif %}>
+                <summary class="btn-ghost btn-sm-x"><i class="bi bi-pencil-square" aria-hidden="true"></i> <span class="config-editor-fechado">Editar</span><span class="config-editor-aberto">Fechar o editor</span><span class="visually-hidden"> {{ doc.rotulo }}</span></summary>
+                <form method="POST" action="{{ url_for('admin.configuracoes_documento') }}" class="config-form" data-envio-unico>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="tipo" value="{{ doc.tipo }}">
+                    <input type="hidden" name="versao_exibida" value="{{ doc.vigente.versao if doc.vigente else 0 }}">
+                    <div>
+                        <label class="nexo-label" for="conteudo_{{ doc.tipo }}">Texto de {{ doc.rotulo }}</label>
+                        <textarea class="form-control" id="conteudo_{{ doc.tipo }}" name="conteudo" rows="12" maxlength="{{ tamanho_maximo_documento }}" {{ 'disabled' if not esquema_disponivel }}>{% if rascunho_tipo == doc.tipo %}{{ rascunho_conteudo }}{% elif doc.vigente %}{{ doc.vigente.conteudo }}{% endif %}</textarea>
+                    </div>
+                    {% if doc.vigente %}
+                    <fieldset class="config-alteracao">
+                        <legend class="nexo-label">Ao salvar, esta mudança é</legend>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="alteracao" id="alteracao_revisao_{{ doc.tipo }}" value="revisao" {{ 'checked' if rascunho_alteracao != 'nova' or rascunho_tipo != doc.tipo }} {{ 'disabled' if not esquema_disponivel }}>
+                            <label class="form-check-label" for="alteracao_revisao_{{ doc.tipo }}">Revisão ({{ doc.proxima_revisao }})</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="alteracao" id="alteracao_nova_{{ doc.tipo }}" value="nova" {{ 'checked' if rascunho_alteracao == 'nova' and rascunho_tipo == doc.tipo }} {{ 'disabled' if not esquema_disponivel }}>
+                            <label class="form-check-label" for="alteracao_nova_{{ doc.tipo }}">Nova versão ({{ doc.proxima_nova }})</label>
+                        </div>
+                        <p class="field-hint mb-0">Nos dois casos, todos os clientes precisam aceitar o texto novo antes de seguir no portal.</p>
+                    </fieldset>
+                    <p class="field-hint mb-0">Salvar não apaga a {{ doc.vigente.rotulo_versao }}: cria uma versão nova, que passa a valer na hora na página pública.</p>
+                    {% else %}
+                    <p class="field-hint mb-0">Salvar publica a v1.0, que passa a valer na hora na página pública.</p>
+                    {% endif %}
+                    <button type="submit" class="btn-nexo" {{ 'disabled' if not esquema_disponivel }}><i class="bi bi-check2" aria-hidden="true"></i> Salvar</button>
+                </form>
+            </details>
+            {% if doc.versoes %}
+            <details class="config-historico">
+                <summary>Histórico de versões ({{ doc.versoes|length }})</summary>
+                <ol class="config-historico-lista">
+                    {% for item in doc.versoes %}
+                    <li>
+                        <div class="config-historico-topo">
+                            <strong>{{ item.documento.rotulo_versao }}</strong>
+                            {% if item.inativa_desde %}<span class="nexo-badge b-muted">Inativa desde {{ m.horario(item.inativa_desde) }}</span>{% else %}<span class="nexo-badge b-green">Vigente</span>{% endif %}
+                            <span class="field-hint">Publicada em {{ m.horario(item.documento.publicado_em) }} por {{ item.documento.publicado_por.nome }}</span>
+                        </div>
+                        <details>
+                            <summary>Ler o texto da {{ item.documento.rotulo_versao }}</summary>
+                            <div class="config-documento-texto" tabindex="0">{{ item.documento.conteudo }}</div>
+                        </details>
+                    </li>
+                    {% endfor %}
+                </ol>
+            </details>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
+</div>
+</div>
+{% endblock %}

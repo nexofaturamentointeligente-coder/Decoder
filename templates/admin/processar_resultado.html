@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+
+{% block title %}Resultado do processamento — NEXO Admin{% endblock %}
+{% block page_title %}Resultado do processamento{% endblock %}
+
+{% block content %}
+{% set k = resultado.kpis %}
+
+<div class="page-head">
+    <div>
+        <h1>Resultado do processamento</h1>
+        <p class="sub">Análise #{{ analise.id_analise }} · {{ analise.empresa.nome_fantasia or analise.empresa.razao_social }} · {{ m.periodo(analise.periodo_efetivo[0], analise.periodo_efetivo[1]) }}</p>
+    </div>
+    <div class="page-head-actions">
+        <a href="{{ url_for('admin.analise_upload', id_analise=analise.id_analise) }}" class="btn-ghost"><i class="bi bi-arrow-left"></i> Voltar à análise</a>
+    </div>
+</div>
+
+{% if validacao and validacao.status_validacao == 'DIVERGENTE_PDV' %}
+{{ m.card_pdv_consultor(validacao, 'Divergência no total do PDV: publicação bloqueada') }}
+{% else %}
+<div class="alert alert-success">
+    <i class="bi bi-check2-circle"></i>
+    Indicadores consolidados e persistidos. A análise permanece em <strong>{{ analise.status_analise }}</strong> — a conclusão ocorre apenas na publicação da devolutiva estratégica.
+</div>
+{% if validacao %}
+<p class="mb-3">{{ m.badge_pdv(validacao.status_validacao) }} <span class="fw-num">Informado: R$ {{ m.brl(validacao.valor_pdv_informado) }} · Calculado: R$ {{ m.brl(validacao.faturamento_bruto_calculado) }} · Diferença: R$ {{ m.brl(validacao.diferenca) }}</span></p>
+{% elif pdv_disponivel %}
+<div class="aviso-contrato is-alerta" role="status">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <div>
+        <strong>Sem conferência com o PDV.</strong>
+        <p>O relatório de Vendas desta análise foi enviado sem o total do PDV. Para conferir, informe o total na tela da análise e processe de novo.</p>
+    </div>
+</div>
+{% else %}
+<div class="aviso-contrato is-alerta" role="status">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <div>
+        <strong>Conferência do total do PDV não instalada neste banco.</strong>
+        <p>Até aplicar a migração e2f7a94c1d35, a publicação fica suspensa.</p>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+
+{# ---------------- KPIs oficiais ---------------- #}
+<div class="row g-3 mb-3">
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Faturamento total do período</span><span class="kpi-icon is-green"><i class="bi bi-graph-up-arrow"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(k.faturamento_total) }}</div></div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Total comprado no período</span><span class="kpi-icon is-info"><i class="bi bi-bag-check"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(k.total_comprado) }}</div></div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Indicador de Pressão de Estoque</span><span class="kpi-icon is-amber"><i class="bi bi-box-seam"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(k.saldo_estimado_compras_vendas) }}</div></div>
+    </div>
+</div>
+<div class="mb-4">{{ m.nota_pressao() }}</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Produto mais vendido</span><span class="kpi-icon"><i class="bi bi-trophy"></i></span></div><div class="fw-bold mt-1">{{ k.produto_mais_vendido_nome or '—' }}</div><div class="kpi-foot">{{ m.num(k.produto_mais_vendido_quantidade) }} un</div></div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Produto com maior faturamento</span><span class="kpi-icon"><i class="bi bi-cash-stack"></i></span></div><div class="fw-bold mt-1">{{ k.produto_maior_faturamento_nome or '—' }}</div><div class="kpi-foot">R$ {{ m.brl(k.produto_maior_faturamento_valor) }}</div></div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Maior saldo estimado parado</span><span class="kpi-icon"><i class="bi bi-archive"></i></span></div>
+            {% if k.produto_maior_saldo_parado_nome %}
+                <div class="fw-bold mt-1">{{ k.produto_maior_saldo_parado_nome }}</div><div class="kpi-foot">{{ m.num(k.saldo_estimado_parado) }} un em saldo</div>
+            {% else %}
+                <div class="fw-bold mt-1 text-dim">Não calculado</div><div class="kpi-foot">compras sem produto + quantidade</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{# ---------------- Qualidade dos dados (telemetria em memória, não persistida) ---------------- #}
+{% if resultado.telemetria %}
+<div class="nexo-card mb-4">
+    <div class="nexo-card-head"><div><h2>Qualidade dos dados</h2><p class="sub">Leitura em memória — não persistida</p></div></div>
+    <div class="nexo-card-body">
+        <div class="row g-3">
+            {% if resultado.telemetria.linhas_vendas is defined %}
+            <div class="col-6 col-md-3"><div class="kpi-label">Linhas de vendas</div><div class="fw-num">{{ m.num(resultado.telemetria.linhas_vendas) }}</div></div>
+            {% endif %}
+            {% if resultado.telemetria.linhas_compras is defined %}
+            <div class="col-6 col-md-3"><div class="kpi-label">Linhas de compras</div><div class="fw-num">{{ m.num(resultado.telemetria.linhas_compras) }}</div></div>
+            {% endif %}
+            {% if resultado.telemetria.produtos_estoque_pdv_negativo is defined %}
+            <div class="col-6 col-md-3"><div class="kpi-label">Saldo PDV negativo</div><div class="fw-num">{{ m.num(resultado.telemetria.produtos_estoque_pdv_negativo) }}</div></div>
+            <div class="col-6 col-md-3"><div class="kpi-label">Taxa de inconsistência</div><div class="fw-num">{{ '%.1f'|format(resultado.telemetria.taxa_estoque_pdv_negativo * 100) }}%</div></div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{# ---------------- Observações do processamento (alertas de limitação técnica e telemetria) ----------------
+   Auto-hide em 9s via data-auto-dismiss-ms (handler vive na base.html). O fade
+   suave é o nativo do Bootstrap (.fade + .show -> transition: opacity ~350ms).
+   O botão "X" continua funcionando para fechamento manual antecipado. #}
+{% if resultado.alertas %}
+<div class="alert alert-warning alert-dismissible fade show" role="alert" data-auto-dismiss-ms="9000">
+    <strong><i class="bi bi-exclamation-triangle"></i> Observações do processamento</strong>
+    <ul class="mb-0 mt-2">
+        {% for alerta in resultado.alertas %}
+        <li>{{ alerta }}</li>
+        {% endfor %}
+    </ul>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+</div>
+{% endif %}
+
+<div class="d-flex justify-content-end gap-2">
+    <a href="{{ url_for('admin.analises') }}" class="btn-ghost">Voltar às análises</a>
+    <a href="{{ url_for('admin.analise_relatorio', id_analise=analise.id_analise) }}" class="btn-nexo"><i class="bi bi-pencil-square"></i> Editor do relatório estratégico</a>
+</div>
+{% endblock %}

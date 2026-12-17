@@ -1,0 +1,24 @@
+{
+ "casos": [
+  {
+   "tipo": "COMPRAS",
+   "csv": "Emitente;Nº NF;Emissão;Valor da nota\nDistribuidora Sol Ltda;1001;02/03/2026;1.250,00\n;1007;09/03/2026;980,40\nLaticínios Serra S.A.;5501;03/03/2026;760,00\n;5520;17/03/2026;812,30\nLimpeza Brilho Ltda;330;05/03/2026;455,90\n;347;26/03/2026;512,00\n",
+   "id": "26",
+   "lente": "espelho-etl",
+   "rotulo": "P3 compras por nota (PT), emitente só na 1ª nota",
+   "script": "casos_etl2.py",
+   "observado_historico": "2465.90",
+   "esperado": "4770.60"
+  },
+  {
+   "tipo": "COMPRAS",
+   "csv": "Fornecedor;Designação;Unidades adquiridas;Custo por unidade\nDistribuidora Alfa;Arroz tipo 1 5kg;10;8,00\nDistribuidora Alfa;Feijão carioca 1kg;10;6,00\nAtacadão Beta;Açúcar cristal 1kg;30;3,20\nTotal Distribuidora Alfa;;20;140,00\n",
+   "id": "57",
+   "lente": "rodapes",
+   "rotulo": "F4-pt compras sem total: o valor do rodapé sob o custo",
+   "script": "lote1.py",
+   "observado_historico": "3036.00",
+   "esperado": "236.00"
+  }
+ ]
+}

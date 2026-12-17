@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Guia — NEXO{% endblock %}
+{% block page_title %}Guia do Portal{% endblock %}
+
+{% set ICONES = {'Upload': 'bi-cloud-arrow-up', 'Senhas': 'bi-shield-lock', 'PDV': 'bi-file-earmark-spreadsheet'} %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Guia do Portal</h1>
+        <p class="sub">Respostas rápidas para as dúvidas mais comuns sobre o uso do NEXO.</p>
+    </div>
+    {% if total %}
+    <div class="page-head-actions">
+        <a href="{{ url_for('cliente.tickets', novo=1) }}" class="btn-ghost"><i class="bi bi-life-preserver" aria-hidden="true"></i> Abrir chamado</a>
+    </div>
+    {% endif %}
+</div>
+
+{% if total == 0 %}
+<div class="nexo-card">
+    <div class="empty-state">
+        <div class="es-icon"><i class="bi bi-book" aria-hidden="true"></i></div>
+        <h3>Ainda não há perguntas publicadas</h3>
+        <p>Para tirar uma dúvida agora, pergunte ao NexoBot, no canto inferior direito, ou abra um chamado para a equipe NEXO.</p>
+        <div class="d-flex flex-wrap gap-2 justify-content-center mt-3">
+            <a href="{{ url_for('cliente.tickets', novo=1) }}" class="btn-nexo"><i class="bi bi-life-preserver" aria-hidden="true"></i> Abrir chamado</a>
+        </div>
+    </div>
+</div>
+{% else %}
+{% for categoria, topicos in grupos.items() %}
+{% set catloop = loop %}
+<div class="guia-cat-head">
+    <span class="guia-ico"><i class="bi {{ ICONES.get(categoria, 'bi-book') }}"></i></span>
+    <h2>{{ categoria }}</h2>
+</div>
+<div class="guia-accordion accordion mb-4" id="guiaCat{{ catloop.index }}">
+    {% for t in topicos %}
+    {% set aberto = catloop.first and loop.first %}
+    <div class="accordion-item guia-item">
+        <h3 class="accordion-header" id="head-{{ t.id }}">
+            <button class="accordion-button {{ '' if aberto else 'collapsed' }}" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#body-{{ t.id }}"
+                    aria-expanded="{{ 'true' if aberto else 'false' }}" aria-controls="body-{{ t.id }}">
+                {{ t.pergunta }}
+            </button>
+        </h3>
+        <div id="body-{{ t.id }}" class="accordion-collapse collapse {{ 'show' if aberto }}"
+             aria-labelledby="head-{{ t.id }}" data-bs-parent="#guiaCat{{ catloop.index }}">
+            <div class="accordion-body">
+                <div class="guia-resposta">{{ t.resposta }}</div>
+                {% if t.imagem_url %}
+                <figure class="guia-figure">
+                    <img src="{{ url_midia(t.imagem_url) }}" alt="Ilustração: {{ t.pergunta }}" loading="lazy">
+                </figure>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endfor %}
+
+<div class="guia-cta">
+    <div>
+        <i class="bi bi-robot"></i>
+        <span>Não achou o que procurava? Fale com o <strong>NexoBot</strong> no canto inferior direito, ou abra um chamado.</span>
+    </div>
+    <a href="{{ url_for('cliente.tickets', novo=1) }}" class="btn-nexo btn-sm-x"><i class="bi bi-life-preserver" aria-hidden="true"></i> Abrir chamado</a>
+</div>
+{% endif %}
+{% endblock %}

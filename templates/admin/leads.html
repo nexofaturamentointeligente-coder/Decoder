@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% import "admin/_leads_macros.html" as lm %}
+
+{% block title %}Avaliação de Cenário — NEXO Admin{% endblock %}
+{% block page_title %}Avaliação de Cenário{% endblock %}
+
+{% block extra_css %}
+<link href="{{ url_for('static', filename='css/leads-painel.css') }}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Avaliação de Cenário</h1>
+        <p class="sub">Leads avaliados a partir dos relatórios de vendas do PDV: saúde do cadastro, valor recuperável e a triagem em Urgência, Atenção e Eletiva. Os dados de PDV de cada lead saem em {{ retencao_dias }} dias; o resumo fica.</p>
+    </div>
+</div>
+
+{% if not disponivel %}
+<div class="aviso-contrato is-alerta" role="status">
+    <i class="bi bi-database-exclamation" aria-hidden="true"></i>
+    <div>
+        <strong>Falta aplicar as migrações da Avaliação de Cenário.</strong>
+        <p>{{ mensagem_sem_esquema or 'A tela depende das migrações da Avaliação de Cenário no banco de dados.' }} Até lá, nenhuma avaliação é lida nem gravada.</p>
+    </div>
+</div>
+{% else %}
+<section class="nexo-card mb-4" aria-labelledby="novaAvaliacaoTitulo">
+    <div class="nexo-card-head">
+        <div>
+            <h2 id="novaAvaliacaoTitulo"><i class="bi bi-funnel text-purple" aria-hidden="true"></i> Nova avaliação</h2>
+            <p class="sub">Relatórios de Vendas por produto com o período no cabeçalho, um por mês ou por ano civil, sem períodos repetidos: até {{ max_arquivos }} arquivos (3 anos). A venda item a item, com a data de cada venda, pode vir num arquivo só de vários anos: o NEXO separa por mês.</p>
+        </div>
+    </div>
+    <div class="nexo-card-body">
+        {% set teto_bytes = config.MAX_CONTENT_LENGTH or 20971520 %}
+        <form method="POST" action="{{ url_for('leads.avaliar') }}" enctype="multipart/form-data" data-envio-unico data-envio-longo>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <label class="nexo-label" for="leadContato">Nome do contato <span class="req" aria-hidden="true">*</span></label>
+                    <input type="text" class="form-control" id="leadContato" name="nome_contato" maxlength="120" autocomplete="off" required value="{{ formulario.get('nome_contato', '') }}">
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="nexo-label" for="leadLoja">Nome da loja <span class="req" aria-hidden="true">*</span></label>
+                    <input type="text" class="form-control" id="leadLoja" name="nome_loja" maxlength="120" autocomplete="off" required value="{{ formulario.get('nome_loja', '') }}">
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="nexo-label" for="leadEmail">E-mail <span class="req" aria-hidden="true">*</span></label>
+                    <input type="email" class="form-control" id="leadEmail" name="email" maxlength="254" autocomplete="off" required value="{{ formulario.get('email', '') }}">
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="nexo-label" for="leadWhatsapp">WhatsApp</label>
+                    <input type="tel" class="form-control" id="leadWhatsapp" name="whatsapp" maxlength="25" autocomplete="off" aria-describedby="leadWhatsappDica" value="{{ formulario.get('whatsapp', '') }}">
+                    <p class="field-hint mt-1 mb-0" id="leadWhatsappDica">Com DDD. Opcional.</p>
+                </div>
+            </div>
+            <label class="dropzone mt-3" data-dz data-dz-multiplo data-max-arquivos="{{ max_arquivos }}" data-max-bytes="{{ teto_bytes }}">
+                <div class="dz-icon"><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i></div>
+                <div class="dz-estado" id="dzEstadoLead" data-dz-estado data-vazio=""></div>
+                <div class="dz-title" id="dzNomeLead" data-dz-label data-vazio="Arraste os relatórios ou clique para selecionar">Arraste os relatórios ou clique para selecionar</div>
+                <div class="dz-hint" id="dzHintLead">De 1 a {{ max_arquivos }} arquivos .csv, .xlsx, .xls ou .xml (Planilha XML 2003), até {{ teto_bytes // 1048576 }} MB somados.</div>
+                <div class="dz-erro" data-dz-erro role="alert"></div>
+                <input type="file" name="arquivos" accept=".csv,.xlsx,.xls,.xml" multiple data-dz-input
+                       aria-labelledby="novaAvaliacaoTitulo dzEstadoLead dzNomeLead" aria-describedby="dzHintLead">
+            </label>
+            <div class="form-check mt-3">
+                <input class="form-check-input" type="checkbox" id="leadAutorizacao" name="autorizacao" value="1" required>
+                <label class="form-check-label" for="leadAutorizacao">O lead autorizou o uso destes relatórios nesta avaliação.</label>
+            </div>
+            <div class="form-check mt-2">
+                <input class="form-check-input" type="checkbox" id="leadAvisoWhatsapp" name="aviso_whatsapp" value="1" aria-describedby="leadAvisoWhatsappDica"{% if formulario.get('aviso_whatsapp') == '1' %} checked{% endif %}>
+                <label class="form-check-label" for="leadAvisoWhatsapp">O lead aceitou receber pelo WhatsApp o aviso de que a avaliação ficou pronta.</label>
+                <p class="field-hint mt-1 mb-0" id="leadAvisoWhatsappDica">Opcional. Sem esta confirmação, nenhuma mensagem é enviada ao lead.</p>
+            </div>
+            <button type="submit" class="btn-nexo mt-3"><i class="bi bi-activity" aria-hidden="true"></i> Avaliar</button>
+        </form>
+        <p class="field-hint mt-3 mb-0">Os arquivos são lidos num processo isolado e descartados em seguida, sem guardar nem o nome deles: o NEXO grava os totais por produto e ano, por {{ retencao_dias }} dias, e o resumo da avaliação. Com muitos meses, a leitura pode levar até dois minutos.</p>
+    </div>
+</section>
+
+<section class="nexo-card" aria-labelledby="leadsTitulo">
+    <div class="nexo-card-head">
+        <div>
+            <h2 id="leadsTitulo"><i class="bi bi-people text-purple" aria-hidden="true"></i> Leads</h2>
+            <p class="sub">Os do consultor e os captados pela landing. "Ver Avaliação de Cenário" abre o diagnóstico completo do lead, com as planilhas que ele enviou.</p>
+        </div>
+    </div>
+    <div class="nexo-card-body">
+        {#- O protocolo que vem na mensagem do Raio-X público acha o lead mesmo fora dos mais recentes. #}
+        <form method="get" action="{{ url_for('leads.lista') }}" class="d-flex flex-wrap align-items-end gap-2 mb-3" role="search" aria-label="Buscar lead pelo protocolo">
+            <div>
+                <label class="form-label mb-1" for="buscaProtocolo">Protocolo do Raio-X público</label>
+                <input class="form-control" type="text" id="buscaProtocolo" name="protocolo" value="{{ protocolo or '' }}" maxlength="8" autocomplete="off" spellcheck="false" aria-describedby="buscaProtocoloDica">
+            </div>
+            <button type="submit" class="btn-ghost"><i class="bi bi-search" aria-hidden="true"></i> Buscar</button>
+            {% if protocolo %}<a class="btn-ghost" href="{{ url_for('leads.lista') }}">Limpar a busca</a>{% endif %}
+            <p class="field-hint mb-0 w-100" id="buscaProtocoloDica">Os 8 caracteres da mensagem do WhatsApp (por exemplo, "protocolo ABCD1234").</p>
+        </form>
+        {% if leads %}
+        <div class="table-wrap">
+        <div class="table-responsive-x">
+            <table class="nexo-table tabela-leads" id="tabelaLeads">
+                <thead>
+                    <tr>
+                        <th>Empresa</th>
+                        <th>Contato</th>
+                        <th>E-mail</th>
+                        <th>Telefone</th>
+                        <th>Data</th>
+                        <th>Conformidade</th>
+                        <th>Situação</th>
+                        <th class="text-end">Caixa resgatável</th>
+                        <th class="text-end col-acao">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for lead in leads %}
+                    {% set parado = parados.get(lead.id) %}
+                    <tr>
+                        <td class="col-nome"><strong class="text-break">{{ lead.nome_loja }}</strong>{% if lead.origem == 'site' %}<br><span class="nexo-badge b-purple"><span class="dot"></span>Site</span> <small class="t-mut">protocolo {{ lead.protocolo }}</small>{% endif %}</td>
+                        <td><span class="text-break">{{ lead.nome_contato }}</span></td>
+                        <td class="t-email"><a href="{{ lead.email | endereco_mailto }}">{{ m.email(lead.email) }}</a></td>
+                        <td class="t-nowrap">{{ lm.whatsapp(lead.whatsapp, lead.nome_contato) }}</td>
+                        <td><span class="t-nowrap">{{ m.horario(lead.criado_em) }}</span>{% if lead.consentimento_em and (lead.consentimento_em | horario_brasilia) != (lead.criado_em | horario_brasilia) %}<small class="d-block t-mut">avaliado em {{ m.horario(lead.consentimento_em) }}</small>{% endif %}</td>
+                        <td>{{ lm.conformidade(conformidades.get(lead.id)) }}</td>
+                        <td>{{ lm.badge_lead(lead.status) }}{{ lm.situacao_do_site(sites.get(lead.id), rotulos_interesse, rotulos_status_arquivo) }}</td>
+                        <td class="text-end fw-num">{% if lead.vazamento_total_reais is not none %}R$ {{ m.brl(lead.vazamento_total_reais) }}{% else %}—{% endif %}<br><small class="t-mut">recuperável</small>{% if parado %}<br>R$ {{ m.brl(parado.capital) }}<br><small class="t-mut">parado há {{ parado.dias }} dias ou mais{% if parado.parcial %} (parcial){% endif %}</small>{% endif %}</td>
+                        <td class="text-end col-acao">
+                            {#- Sem JavaScript, o link abre a página completa do lead; com ele, o painel lateral (static/js/leads-painel.js). #}
+                            <a class="btn-nexo btn-sm-x" href="{{ url_for('leads.detalhe', lead_id=lead.id) }}" data-painel-url="{{ url_for('leads.painel', lead_id=lead.id) }}"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Ver Avaliação de Cenário<span class="visually-hidden"> de {{ lead.nome_loja }}</span></a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        </div>
+        {% if not protocolo and total_leads > leads | length %}<p class="field-hint mt-2 mb-0">Mostrando as {{ leads | length }} avaliações mais recentes de {{ m.num(total_leads) }}.</p>{% endif %}
+        {% else %}
+        <p class="t-mut mb-0">{% if protocolo %}Nenhum lead com o protocolo {{ protocolo|upper }}.{% else %}Nenhum lead avaliado ainda.{% endif %}</p>
+        {% endif %}
+    </div>
+</section>
+
+{#- Painel lateral do "Ver Avaliação de Cenário" (static/js/leads-painel.js): fechado até um clique ou até a lista
+    chegar com ?ver=<id> (data-painel-abrir, a volta do processamento). O corpo recebe o fragmento do servidor
+    (GET /admin/leads/<id>/painel). Na volta do processamento, as mensagens também aparecem dentro do painel. #}
+<dialog class="painel-lead" id="painelLead" aria-labelledby="painelLeadTitulo"{% if painel_abrir %} data-painel-abrir="{{ painel_abrir }}"{% endif %}>
+    <div class="painel-lead-topo">
+        <h2 class="painel-lead-titulo" id="painelLeadTitulo" tabindex="-1">Avaliação de Cenário</h2>
+        <div class="painel-lead-acoes">
+            <a class="btn-ghost btn-sm-x" href="{{ painel_pagina or url_for('leads.lista') }}" data-painel-pagina><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Abrir página completa</a>
+            <button type="button" class="painel-lead-fechar" data-painel-fechar aria-label="Fechar o painel"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+    </div>
+    <p class="visually-hidden" role="status" aria-live="polite" data-painel-estado></p>
+    {% if painel_abrir %}
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+    {% if mensagens %}
+    <div class="painel-lead-avisos" data-painel-avisos>
+        {% for categoria, mensagem in mensagens %}
+        <div class="alert alert-{{ 'danger' if categoria == 'error' else categoria }} mb-2">{{ mensagem }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+    {% endif %}
+    <div class="painel-lead-corpo" data-painel-corpo aria-busy="false"></div>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/planos.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/leads-painel.js') }}" defer></script>
+{% endblock %}

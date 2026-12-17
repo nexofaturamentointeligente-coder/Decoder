@@ -1,0 +1,24 @@
+{# A escolha pertence ao navegador. Nenhuma opção faz parte dos formulários da conta. #}
+<section class="config-secao" id="aparencia" aria-labelledby="titulo-aparencia">
+    <h2 class="config-secao-titulo" id="titulo-aparencia">Aparência</h2>
+    <div class="nexo-card config-aparencia">
+        <div class="config-modo-texto">
+            <i class="bi bi-circle-half" aria-hidden="true"></i>
+            <div>
+                <h3>Modo de cor</h3>
+                <p id="modo-cor-dica">Escolha como o NEXO será apresentado.</p>
+                <p id="modo-cor-estado" role="status" aria-atomic="true"></p>
+                <noscript>Ative o JavaScript para escolher o modo de cor.</noscript>
+            </div>
+        </div>
+        <fieldset id="modo-cor" class="config-seletor" aria-describedby="modo-cor-dica modo-cor-estado" disabled>
+            <legend class="visually-hidden">Modo de cor</legend>
+            {% for valor, nome, icone in [('light', 'Claro', 'sun'), ('dark', 'Escuro', 'moon-stars'), ('system', 'Sistema', 'display')] %}
+            <label for="modo-cor-{{ valor }}">
+                <input type="radio" id="modo-cor-{{ valor }}" name="modo-cor" value="{{ valor }}" autocomplete="off">
+                <span><i class="bi bi-{{ icone }}" aria-hidden="true"></i>{{ nome }}</span>
+            </label>
+            {% endfor %}
+        </fieldset>
+    </div>
+</section>

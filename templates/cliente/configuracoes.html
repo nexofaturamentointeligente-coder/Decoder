@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+
+{% block title %}Configurações — NEXO{% endblock %}
+{% block page_title %}Configurações{% endblock %}
+
+{% block content %}
+<div class="config-pagina">
+<div class="page-head">
+    <div>
+        <h1>Configurações</h1>
+        <p class="sub">Aparência do portal, dados de acesso, privacidade da empresa e avisos.</p>
+    </div>
+</div>
+
+<nav class="config-atalhos" aria-label="Seções das configurações">
+    <a href="#aparencia" class="btn-ghost btn-sm-x"><i class="bi bi-circle-half" aria-hidden="true"></i> Aparência</a>
+    <a href="#perfil-seguranca" class="btn-ghost btn-sm-x"><i class="bi bi-person-gear" aria-hidden="true"></i> Perfil e segurança</a>
+    <a href="#privacidade" class="btn-ghost btn-sm-x"><i class="bi bi-shield-check" aria-hidden="true"></i> Privacidade e LGPD</a>
+    <a href="#preferencias" class="btn-ghost btn-sm-x"><i class="bi bi-sliders" aria-hidden="true"></i> Preferências</a>
+</nav>
+
+{% include "_aparencia.html" %}
+
+{# ===================== A. Perfil e segurança ===================== #}
+<section class="config-secao" id="perfil-seguranca" aria-labelledby="titulo-perfil">
+    <h2 class="config-secao-titulo" id="titulo-perfil">Perfil e segurança</h2>
+    <div class="config-grade config-pares">
+        <div class="nexo-card">
+            <div class="nexo-card-head"><div><h3><i class="bi bi-buildings text-purple" aria-hidden="true"></i> Sua empresa</h3></div></div>
+            <div class="nexo-card-body">
+                <dl class="dados-contrato config-empresa">
+                    <div><dt>Empresa</dt><dd>{{ empresa.nome_fantasia or empresa.razao_social }}</dd></div>
+                    <div><dt>Plano</dt><dd>{{ m.badge_plano(empresa.plano_atual.nome_plano) }}</dd></div>
+                    <div><dt>Situação da conta</dt><dd>{{ m.badge_conta(empresa.status_conta) }}</dd></div>
+                    <div><dt>E-mail de contato da empresa</dt><dd>{{ m.email(empresa.email_contato) }}</dd></div>
+                </dl>
+                <p class="field-hint mt-3 mb-0">Para mudar algum destes dados, <a href="{{ url_for('cliente.tickets', novo=1) }}">abra um chamado</a> para a equipe NEXO.</p>
+            </div>
+        </div>
+
+        <div class="nexo-card">
+            <div class="nexo-card-head"><div><h3><i class="bi bi-person-gear text-purple" aria-hidden="true"></i> Dados do responsável</h3></div></div>
+            <div class="nexo-card-body">
+                <form method="POST" action="{{ url_for('cliente.configuracoes_perfil') }}" class="config-form" data-envio-unico>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div>
+                        <label class="nexo-label" for="nome">Nome do responsável <span class="req">*</span></label>
+                        <input type="text" class="form-control" id="nome" name="nome" value="{{ current_user.nome }}" autocomplete="name" minlength="2" maxlength="120" required>
+                    </div>
+                    <div>
+                        <label class="nexo-label" for="telefone">Telefone de contato</label>
+                        <input type="tel" class="form-control" id="telefone" name="telefone" value="{{ empresa.telefone_contato or '' }}" autocomplete="tel" maxlength="25" placeholder="(00) 00000-0000" aria-describedby="telefone_dica{% if telefone_sem_whatsapp %} telefone_alerta{% endif %}">
+                        <input type="hidden" name="telefone_exibido" value="{{ empresa.telefone_contato or '' }}">
+                        <p class="field-hint mt-1 mb-0" id="telefone_dica">É o telefone de contato da empresa, o mesmo para todos os usuários dela.{% if whatsapp_avisos_ativos %} Se for um celular com WhatsApp, ele recebe os avisos do NEXO: análise ou Raio-X pronto, envio do mês liberado e chamado atualizado.{% endif %}</p>{% if telefone_sem_whatsapp %}
+                        <p class="field-hint mt-1 mb-0" id="telefone_alerta"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Este número não recebe os avisos por WhatsApp. Para recebê-los, informe um celular do Brasil com DDD, sem ramal.</p>{% endif %}
+                    </div>
+                    <button type="submit" class="btn-nexo"><i class="bi bi-check2" aria-hidden="true"></i> Salvar dados</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="nexo-card">
+            <div class="nexo-card-head">
+                <div>
+                    <h3><i class="bi bi-shield-lock text-purple" aria-hidden="true"></i> Alterar senha</h3>
+                    <p class="sub">Depois da troca, será preciso entrar de novo em outros aparelhos ou navegadores{% if envio_ativo %}, e você recebe um aviso por e-mail{% endif %}.</p>
+                </div>
+            </div>
+            <div class="nexo-card-body">
+                {% set acao_senha = url_for('cliente.configuracoes_senha') %}
+                {% include "_form_senha.html" %}
+            </div>
+        </div>
+
+        <div class="nexo-card">
+            <div class="nexo-card-head">
+                <div>
+                    <h3><i class="bi bi-envelope-at text-purple" aria-hidden="true"></i> Alterar e-mail de acesso</h3>
+                    <p class="sub">Depois da troca, será preciso entrar de novo em outros aparelhos ou navegadores{% if envio_ativo %}, e o endereço atual recebe um aviso{% endif %}.</p>
+                    <dl class="dados-contrato config-acesso">
+                        <div><dt>E-mail de acesso atual</dt><dd>{{ m.email(current_user.email) }}</dd></div>
+                    </dl>
+                </div>
+            </div>
+            <div class="nexo-card-body">
+                <form method="POST" action="{{ url_for('cliente.configuracoes_email') }}" class="config-form" data-envio-unico>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div>
+                        <label class="nexo-label" for="novo_email">Novo e-mail <span class="req">*</span></label>
+                        <input type="email" class="form-control" id="novo_email" name="novo_email" autocomplete="email" maxlength="254" required>
+                    </div>
+                    <div>
+                        <label class="nexo-label" for="confirmacao_novo_email">Confirme o novo e-mail <span class="req">*</span></label>
+                        <input type="email" class="form-control" id="confirmacao_novo_email" name="confirmacao_novo_email" autocomplete="off" maxlength="254" required>
+                    </div>
+                    <div>
+                        <label class="nexo-label" for="senha_atual_email">Senha atual <span class="req">*</span></label>
+                        <input type="password" class="form-control" id="senha_atual_email" name="senha_atual" autocomplete="current-password" required>
+                    </div>
+                    <p class="field-hint mb-0">O e-mail de contato da empresa não muda com esta troca. Para alterá-lo, <a href="{{ url_for('cliente.tickets', novo=1) }}">abra um chamado no Suporte</a>.</p>
+                    <button type="submit" class="btn-nexo"><i class="bi bi-envelope-check" aria-hidden="true"></i> Alterar e-mail</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# ===================== B. Privacidade e LGPD ===================== #}
+<section class="config-secao" id="privacidade" aria-labelledby="titulo-privacidade">
+    <h2 class="config-secao-titulo" id="titulo-privacidade">Privacidade e LGPD</h2>
+    <div class="config-grade config-pares">
+        <div class="nexo-card">
+            <div class="nexo-card-head"><div><h3><i class="bi bi-file-earmark-arrow-down text-purple" aria-hidden="true"></i> Exportar meus dados</h3></div></div>
+            <div class="nexo-card-body">
+                <p class="t-mut">Arquivo .json com os dados da sua conta e da sua empresa, os contratos, os chamados que você abriu e as análises concluídas do seu Histórico.</p>
+                {% if not situacao.exportacao_pdf_aberta %}
+                <p class="field-hint">O prazo para exportar relatórios foi encerrado: as análises não entram no arquivo.</p>
+                {% endif %}
+                <a href="{{ url_for('cliente.configuracoes_exportar_dados') }}" class="btn-ghost"><i class="bi bi-download" aria-hidden="true"></i> Exportar dados (.json)</a>
+            </div>
+        </div>
+
+        <div class="nexo-card">
+            <div class="nexo-card-head"><div><h3><i class="bi bi-eraser text-purple" aria-hidden="true"></i> Excluir dados</h3></div></div>
+            <div class="nexo-card-body">
+                {% if solicitacao_exclusao %}
+                <p class="t-mut">Sua solicitação está em andamento no chamado #{{ solicitacao_exclusao.id_chamado }}.</p>
+                <a href="{{ url_for('cliente.ticket_detalhe', id_chamado=solicitacao_exclusao.id_chamado) }}" class="btn-ghost"><i class="bi bi-chat-dots" aria-hidden="true"></i> Ver chamado</a>
+                {% else %}
+                <p class="t-mut">Abre um chamado interno para a equipe NEXO tratar o expurgo. Nada é apagado automaticamente neste momento.</p>
+                <form method="POST" action="{{ url_for('cliente.configuracoes_solicitar_exclusao') }}" class="config-form" data-envio-unico
+                      data-confirm="Abrir um chamado pedindo a exclusão dos dados da sua empresa? Nada será apagado agora: a equipe NEXO fará a tratativa.">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-ghost is-danger"><i class="bi bi-eraser" aria-hidden="true"></i> Solicitar exclusão dos dados</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="nexo-card config-largo">
+            <div class="nexo-card-head"><div><h3><i class="bi bi-star text-purple" aria-hidden="true"></i> Sua avaliação da NEXO</h3></div></div>
+            <div class="nexo-card-body">
+                <p class="t-mut">Avalie a NEXO ou consulte a avaliação que você já enviou, com a situação dela e a autorização de publicação.</p>
+                <a href="{{ url_for('avaliacoes.minha_avaliacao') }}" class="btn-ghost"><i class="bi bi-star" aria-hidden="true"></i> Minha avaliação</a>
+            </div>
+        </div>
+
+        <div class="nexo-card config-largo">
+            <div class="nexo-card-head"><div><h3><i class="bi bi-file-earmark-text text-purple" aria-hidden="true"></i> Termos de Uso e Política de Privacidade</h3></div></div>
+            <div class="nexo-card-body">
+                {% for doc in documentos %}
+                {% set aceitar = doc.vigente and not doc.aceitou_vigente %}
+                <article class="config-documento"{% if aceitar %} data-aceite-rolagem{% endif %}>
+                    <div class="config-documento-topo">
+                        <h4 id="documento-{{ doc.tipo }}">{{ doc.rotulo }}</h4>
+                        {% if doc.vigente %}<span class="nexo-badge b-purple">Versão atual: {{ doc.vigente.rotulo_versao }}</span>{% else %}<span class="nexo-badge b-muted">Não publicado</span>{% endif %}
+                    </div>
+                    {% if doc.vigente %}
+                    <dl class="dados-contrato">
+                        <div><dt>Publicada em</dt><dd>{{ m.horario(doc.vigente.publicado_em) }}</dd></div>
+                        <div><dt>Aceite inicial</dt><dd>{% if doc.aceite_inicial %}{{ m.horario(doc.aceite_inicial.aceito_em) }} ({{ doc.aceite_inicial.rotulo }}){% else %}Nenhum aceite registrado{% endif %}</dd></div>
+                        <div><dt>Versão aceita</dt><dd>{% if doc.aceite_recente %}{{ doc.aceite_recente.rotulo }}, em {{ m.horario(doc.aceite_recente.aceito_em) }}{% else %}Nenhuma{% endif %}</dd></div>
+                    </dl>
+                    {% if aceitar %}
+                    {#- Regra da rolagem, como no modal (static/js/aceite-rolagem.js): o texto à vista, numa caixa com
+                        rolagem, e o botão travado até o fim dele. Sem JavaScript, o <noscript> explica. -#}
+                    <div class="config-documento-texto is-aceite" tabindex="0" role="region" aria-labelledby="documento-{{ doc.tipo }}"
+                         aria-describedby="aceite-aviso-{{ doc.tipo }}" data-aceite-texto data-aceite-nome="{{ doc.rotulo }}">{{ doc.vigente.conteudo }}<span class="aceite-fim" data-aceite-fim aria-hidden="true"></span></div>
+                    <p class="field-hint aceite-aviso"><i class="bi bi-arrow-down-circle aceite-aviso-pendente" aria-hidden="true"></i><i class="bi bi-check-circle aceite-aviso-pronto" aria-hidden="true"></i>
+                        <span id="aceite-aviso-{{ doc.tipo }}" data-aceite-aviso aria-live="polite"
+                              data-pronto="Você chegou ao fim do texto e já pode aceitar.">Role até o fim do texto para habilitar.</span></p>
+                    <noscript><p class="field-hint">Para aceitar, ative o JavaScript do navegador: o botão só fica disponível depois que você rola o texto até o fim.</p></noscript>
+                    <form method="POST" action="{{ url_for('cliente.configuracoes_aceitar_documento') }}" data-envio-unico>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="tipo" value="{{ doc.tipo }}">
+                        <input type="hidden" name="versao" value="{{ doc.vigente.versao }}">
+                        <button type="submit" class="btn-nexo" disabled data-aceite-libera aria-describedby="aceite-aviso-{{ doc.tipo }}"><i class="bi bi-check2-square" aria-hidden="true"></i> Li e aceito a {{ doc.vigente.rotulo_versao }}</button>
+                    </form>
+                    {% else %}
+                    <details>
+                        <summary>Ler a {{ doc.vigente.rotulo_versao }}</summary>
+                        <div class="config-documento-texto" tabindex="0">{{ doc.vigente.conteudo }}</div>
+                    </details>
+                    <p class="field-hint mt-3 mb-0"><i class="bi bi-check-circle" aria-hidden="true"></i> Você já aceitou a versão atual.</p>
+                    {% endif %}
+                    {% else %}
+                    <p class="t-mut mb-0">A NEXO ainda não publicou este documento.</p>
+                    {% endif %}
+                </article>
+                {% else %}
+                <p class="t-mut mb-0">Os documentos ainda não estão disponíveis.</p>
+                {% endfor %}
+                {% if documentos|selectattr('vigente')|rejectattr('aceitou_vigente')|list %}
+                <script src="{{ url_for('static', filename='js/aceite-rolagem.js') }}" defer></script>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+
+{# ===================== C. Preferências ===================== #}
+<section class="config-secao" id="preferencias" aria-labelledby="titulo-preferencias">
+    <h2 class="config-secao-titulo" id="titulo-preferencias">Preferências</h2>
+    <div class="nexo-card config-avisos">
+        <div class="nexo-card-head">
+            <div>
+                <h3><i class="bi bi-bell text-purple" aria-hidden="true"></i> Avisos</h3>
+                <p class="sub">Avisos de segurança, como senha ou e-mail alterados, não podem ser desligados.</p>
+            </div>
+        </div>
+        <div class="nexo-card-body">
+            {% if not esquema_disponivel %}
+            <p class="field-hint">Estes ajustes ainda não estão disponíveis. Por enquanto, todos os avisos seguem ligados.</p>
+            {% endif %}
+            <form method="POST" action="{{ url_for('cliente.configuracoes_preferencias') }}" class="config-form" data-envio-unico>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="lembrete_renovacao" name="lembrete_renovacao" value="1" {{ 'checked' if preferencias.lembrete_renovacao }} {{ 'disabled' if not esquema_disponivel }}>
+                    <label class="form-check-label" for="lembrete_renovacao">Lembrete de renovação do contrato</label>
+                    <small class="field-hint">{% if situacao.contratual %}Faltando {{ dias_aviso_renovacao }} dias ou menos para o fim do contrato, aparece um aviso na Visão Geral. A equipe NEXO também pode mandar o lembrete pelo sininho e por e-mail.{% else %}O portal ainda não acompanha as datas do seu contrato, então este lembrete não aparece por enquanto. Sua escolha fica guardada.{% endif %}</small>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="alerta_chamado" name="alerta_chamado" value="1" {{ 'checked' if preferencias.alerta_chamado }} {{ 'disabled' if not esquema_disponivel }}>
+                    <label class="form-check-label" for="alerta_chamado">Alertas de chamados do suporte</label>
+                    <small class="field-hint">Chega um aviso no sininho quando a equipe responde ou resolve um chamado{% if envio_ativo %}, e um e-mail quando resolve. Desligar não vale para o e-mail de contato da empresa, se ele for diferente do seu{% endif %}.{% if whatsapp_avisos_ativos %} Nos chamados que você abriu, o aviso também chega pelo WhatsApp, no telefone da empresa.{% endif %}</small>
+                </div>
+                <button type="submit" class="btn-nexo" {{ 'disabled' if not esquema_disponivel }}><i class="bi bi-check2" aria-hidden="true"></i> Salvar preferências</button>
+            </form>
+        </div>
+    </div>
+</section>
+</div>
+{% endblock %}

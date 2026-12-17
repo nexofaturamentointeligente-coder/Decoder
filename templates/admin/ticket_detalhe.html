@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% import "_chat.html" as chat %}
+
+{% block title %}Chamado #{{ chamado.id_chamado }} — NEXO Admin{% endblock %}
+{% block page_title %}Chamado #{{ chamado.id_chamado }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>{{ chamado.assunto }}</h1>
+        <p class="sub">{{ chamado.empresa.nome_fantasia or chamado.empresa.razao_social }} · {{ m.badge_categoria(chamado.categoria, categorias) }}{% if chamado.prioridade == 'ALTA' %} <span class="nexo-badge b-red">Prioridade alta</span>{% endif %} · aberto em {{ m.horario(chamado.data_abertura) }}</p>
+    </div>
+    <div class="page-head-actions">
+        {{ m.badge_chamado(chamado.status_chamado) }}
+        <a href="{{ url_for('admin.tickets') }}" class="btn-ghost"><i class="bi bi-arrow-left"></i> Voltar</a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-8">
+        <div class="nexo-card">
+            <div class="nexo-card-body">
+                {{ chat.conversa(chamado.mensagens, current_user.id_usuario) }}
+
+                <form method="POST" action="{{ url_for('admin.ticket_detalhe', id_chamado=chamado.id_chamado) }}" class="chat-reply mt-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="acao" value="responder">
+                    <textarea name="mensagem" class="form-control nexo-input" rows="3" placeholder="Escreva a resposta ao cliente…" aria-describedby="mensagem_dica" maxlength="{{ LIMITE_MENSAGEM_CHAMADO }}" required></textarea>
+                    <p class="field-hint mt-1 mb-0" id="mensagem_dica">Até {{ LIMITE_MENSAGEM_CHAMADO_TEXTO }} caracteres por mensagem.</p>
+                    <div class="d-flex justify-content-end mt-2">
+                        <button type="submit" class="btn-nexo"><i class="bi bi-send"></i> Responder cliente</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {# ---------------- Painel lateral: status ---------------- #}
+    <div class="col-12 col-lg-4">
+        <div class="nexo-card">
+            <div class="nexo-card-head"><div><h2>Status do chamado</h2></div></div>
+            <div class="nexo-card-body">
+                <form method="POST" action="{{ url_for('admin.ticket_detalhe', id_chamado=chamado.id_chamado) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="acao" value="alterar_status">
+                    <label class="kpi-label">Alterar status</label>
+                    <select name="status_chamado" class="form-select nexo-input mb-3">
+                        {% for st in status_opcoes %}
+                        <option value="{{ st }}" {{ 'selected' if st == chamado.status_chamado }}>
+                            {{ {'ABERTO':'Aberto','EM_ATENDIMENTO':'Em atendimento','RESOLVIDO':'Resolvido'}[st] }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn-ghost w-100 justify-content-center"><i class="bi bi-arrow-repeat"></i> Atualizar status</button>
+                </form>
+                <hr class="my-3" style="border-color:var(--border);">
+                <div class="kpi-label">Cliente</div>
+                <div class="fw-bold text-break">{{ chamado.usuario_cliente.nome if chamado.usuario_cliente else '—' }}</div>
+                <div class="t-mut" style="font-size:0.85rem;">{{ chamado.empresa.razao_social }}</div>
+                <hr class="my-3" style="border-color:var(--border);">
+                {# Cada evento com o próprio instante, no horário de Brasília. #}
+                <div class="kpi-label">Aberto em</div>
+                <div class="t-mono" style="font-size:0.85rem;">{{ m.horario(chamado.data_abertura) }}</div>
+                <div class="kpi-label mt-2">Última mensagem</div>
+                <div class="t-mono" style="font-size:0.85rem;">{{ m.horario(chamado.mensagens[-1].data_envio if chamado.mensagens else none) }}</div>
+                <div class="kpi-label mt-2">Última atualização</div>
+                <div class="t-mono" style="font-size:0.85rem;">{{ m.horario(chamado.data_atualizacao) }}</div>
+                {% if chamado.status_chamado == 'RESOLVIDO' and chamado.data_fechamento %}
+                <div class="kpi-label mt-2">Resolvido em</div>
+                <div class="t-mono" style="font-size:0.85rem;">{{ m.horario(chamado.data_fechamento) }}</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

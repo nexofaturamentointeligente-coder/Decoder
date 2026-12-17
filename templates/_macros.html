@@ -1,0 +1,376 @@
+{# ===================================================================
+   NEXO — Macros de apresentação (somente frontend)
+   Importar com:  {% import "_macros.html" as m %}
+   Não acessam contexto (current_user/request); recebem só argumentos.
+
+   Status, planos e processamentos abaixo refletem os CHECK constraints
+   reais de models.py (Plano, Empresa, Analise, UploadRelatorio).
+   =================================================================== #}
+
+{# ---- Moeda BRL: 21600 -> 21.600,00 (separador de milhar + decimal) ---- #}
+{%- macro brl(value) -%}
+{%- set v = (value if value is not none else 0)|float -%}
+{%- set sign = '-' if v < 0 else '' -%}
+{%- set s = '%.2f'|format(v if v >= 0 else (0 - v)) -%}
+{%- set intp = s.split('.')[0] -%}
+{%- set dec = s.split('.')[1] -%}
+{%- set n = intp|length -%}
+{%- set ns = namespace(out='') -%}
+{%- for i in range(n) -%}
+  {%- set ns.out = ns.out ~ intp[i] -%}
+  {%- set pos = n - 1 - i -%}
+  {%- if pos > 0 and (pos % 3 == 0) -%}{%- set ns.out = ns.out ~ '.' -%}{%- endif -%}
+{%- endfor -%}
+{{- sign }}{{ ns.out }},{{ dec -}}
+{%- endmacro -%}
+
+{# ---- Número inteiro com milhar: 1200 -> 1.200 ---- #}
+{%- macro num(value) -%}
+{%- set v = (value if value is not none else 0)|float -%}
+{%- set intp = ('%.0f'|format(v if v >= 0 else (0 - v))) -%}
+{%- set sign = '-' if v < 0 else '' -%}
+{%- set n = intp|length -%}
+{%- set ns = namespace(out='') -%}
+{%- for i in range(n) -%}
+  {%- set ns.out = ns.out ~ intp[i] -%}
+  {%- set pos = n - 1 - i -%}
+  {%- if pos > 0 and (pos % 3 == 0) -%}{%- set ns.out = ns.out ~ '.' -%}{%- endif -%}
+{%- endfor -%}
+{{- sign }}{{ ns.out -}}
+{%- endmacro -%}
+
+{# ---- Badge: status da conta da empresa (Empresa.status_conta) ---- #}
+{%- macro badge_conta(status) -%}
+{%- if status == 'ATIVA' -%}<span class="nexo-badge b-green"><span class="dot"></span>Ativa</span>
+{%- elif status == 'SUSPENSA' -%}<span class="nexo-badge b-amber"><span class="dot"></span>Suspensa</span>
+{%- elif status == 'CANCELADA' -%}<span class="nexo-badge b-red"><span class="dot"></span>Cancelada</span>
+{%- else -%}<span class="nexo-badge b-muted">{{ status }}</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Badge: situação do contrato (Contrato.situacao) ---- #}
+{%- macro badge_contrato(situacao) -%}
+{%- if situacao == 'ATIVO' -%}<span class="nexo-badge b-green"><span class="dot"></span>ATIVO</span>
+{%- elif situacao == 'SUSPENSO' -%}<span class="nexo-badge b-amber"><span class="dot"></span>SUSPENSO</span>
+{%- elif situacao == 'CANCELADO' -%}<span class="nexo-badge b-red"><span class="dot"></span>CANCELADO</span>
+{%- elif situacao == 'ENCERRADO' -%}<span class="nexo-badge b-muted"><span class="dot"></span>ENCERRADO</span>
+{%- else -%}<span class="nexo-badge b-muted">{{ situacao }}</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Badge: status da análise (Analise.status_analise) ---- #}
+{%- macro badge_analise(status) -%}
+{%- if status == 'CONCLUIDO' -%}<span class="nexo-badge b-green"><span class="dot"></span>Concluído</span>
+{%- elif status == 'EM_ANALISE' -%}<span class="nexo-badge b-purple"><span class="dot"></span>Em análise</span>
+{%- elif status == 'RELATORIO_RECEBIDO' -%}<span class="nexo-badge b-info"><span class="dot"></span>Relatório recebido</span>
+{%- elif status == 'AGUARDANDO_RELATORIO' -%}<span class="nexo-badge b-amber"><span class="dot"></span>Aguardando relatório</span>
+{%- else -%}<span class="nexo-badge b-muted">{{ status }}</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Badge: conferência com o PDV (ValidacaoPdv.status_validacao); none = sem conferência ---- #}
+{%- macro badge_pdv(status) -%}
+{%- if status == 'CONCLUIDO' -%}<span class="nexo-badge b-green"><span class="dot"></span>Total confere com o PDV</span>
+{%- elif status == 'DIVERGENTE_PDV' -%}<span class="nexo-badge b-red"><span class="dot"></span>Divergente do PDV</span>
+{%- elif status == 'PENDENTE' -%}<span class="nexo-badge b-amber"><span class="dot"></span>Conferência pendente</span>
+{%- else -%}<span class="nexo-badge b-muted">Sem total informado</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Card da divergência com o PDV. Só recebe cada valor quem pode vê-lo: o cliente
+      de período não coberto vê apenas o total que ele mesmo digitou, ou nenhum ---- #}
+{%- macro aviso_divergencia_pdv(titulo, texto, informado=none, calculado=none, diferenca=none, classe='is-perigo', devolucoes=none, cancelado=none, link_url=none, link_texto=none, consultor=false) -%}
+<div class="aviso-contrato {{ classe }}" role="status">
+    <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
+    <div class="flex-grow-1">
+        <strong>{{ titulo }}</strong>
+        <p>{{ texto }}{% if link_url %} <a href="{{ link_url }}">{{ link_texto }}</a>{% endif %}</p>
+        {% if informado is not none or calculado is not none %}
+        <dl class="dados-contrato mt-2">
+            {% if informado is not none %}<div><dt>{{ 'Valor informado no PDV' if consultor else 'Total de vendas no PDV (informado)' }}</dt><dd class="fw-num">R$ {{ brl(informado) }}</dd></div>{% endif %}
+            {% if calculado is not none %}<div><dt>{{ 'Valor total calculado pelo ETL' if consultor else 'Total de vendas calculado pelo NEXO' }}</dt><dd class="fw-num">R$ {{ brl(calculado) }}</dd></div>{% endif %}
+            {% if diferenca is not none %}<div><dt>{{ 'Divergência apurada' if consultor else 'Diferença entre os totais' }}</dt><dd class="fw-num">R$ {{ brl(diferenca) }}</dd></div>{% endif %}
+            {% if devolucoes is not none %}<div><dt>Devoluções e trocas, fora do bruto</dt><dd class="fw-num">R$ {{ brl(devolucoes) }}</dd></div>{% endif %}
+            {% if cancelado is not none %}<div><dt>Vendas canceladas, fora do cálculo</dt><dd class="fw-num">R$ {{ brl(cancelado) }}</dd></div>{% endif %}
+        </dl>
+        {% endif %}
+    </div>
+</div>
+{%- endmacro -%}
+
+{# ---- O mesmo card nas telas do consultor, com a saída da divergência ---- #}
+{%- macro card_pdv_consultor(v, titulo, link_url=none, link_texto=none) -%}
+{%- set saida = 'A emissão e o compartilhamento com o cliente estão bloqueados. Corrija o total ou reenvie o relatório de Vendas na tela da análise e processe de novo.' -%}
+{%- set nota = '' if v.valor_devolucoes is not none else ' Este relatório não traz coluna de status ou operação: o calculado é a soma direta das linhas, e linhas negativas já entram nela.' -%}
+{{ aviso_divergencia_pdv(titulo, saida ~ nota, v.valor_pdv_informado, v.faturamento_bruto_calculado, v.diferenca, 'is-perigo', v.valor_devolucoes, v.valor_cancelado, link_url, link_texto, consultor=true) }}
+{%- endmacro -%}
+
+{# ---- Badge: plano comercial (Plano.nome_plano) ---- #}
+{%- macro badge_plano(nome) -%}
+{%- if nome == 'OURO' -%}<span class="nexo-badge plan-badge plan-ouro">OURO</span>
+{%- elif nome == 'PRATA' -%}<span class="nexo-badge plan-badge plan-prata">PRATA</span>
+{%- elif nome == 'BRONZE' -%}<span class="nexo-badge plan-badge plan-bronze">BRONZE</span>
+{%- else -%}<span class="nexo-badge b-muted">{{ nome }}</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Badge: status do upload (UploadRelatorio.status_processamento) ---- #}
+{%- macro badge_upload(status) -%}
+{%- if status == 'PROCESSADO' -%}<span class="nexo-badge b-green"><span class="dot"></span>Processado</span>
+{%- elif status == 'ERRO' -%}<span class="nexo-badge b-red"><span class="dot"></span>Erro</span>
+{%- else -%}<span class="nexo-badge b-amber"><span class="dot"></span>Pendente</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Nome de segmento legível: LOJA_DE_TINTAS -> Loja de tintas; um nome já
+      escrito normalmente ("Moda e Acessórios") é exibido como foi cadastrado ---- #}
+{%- macro segmento(nome) -%}
+{%- set n = (nome or '—')|string -%}
+{%- if '_' in n or n == n|upper -%}{{ n|replace('_', ' ')|lower|capitalize }}{%- else -%}{{ n }}{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Período "início – fim": cada data fica inteira numa linha, mas a célula pode
+      quebrar entre as duas quando a coluna é estreita ---- #}
+{%- macro periodo(inicio, fim) -%}
+{#- O travessão fica preso à primeira data: numa coluna estreita o período quebra em
+    duas linhas ("01/02/2026 –" / "28/02/2026"), nunca com o travessão sozinho. -#}
+<span class="t-nowrap">{{ inicio.strftime('%d/%m/%Y') }} –</span> <span class="t-nowrap">{{ fim.strftime('%d/%m/%Y') }}</span>
+{%- endmacro -%}
+
+{# ---- E-mail longo: ponto de quebra depois do "@" (em vez de cortar no meio de uma palavra) ---- #}
+{%- macro email(valor) -%}
+{%- set v = (valor or '')|string -%}
+{%- if '@' in v -%}{{ v.split('@', 1)[0] }}@<wbr>{{ v.split('@', 1)[1] }}{%- else -%}{{ v or '—' }}{%- endif -%}
+{%- endmacro -%}
+
+{# ---- CNPJ com máscara: 99000000000101 -> 99.000.000/0001-01 (outros tamanhos, como veio) ---- #}
+{%- macro cnpj(valor) -%}
+{%- set d = (valor or '')|string|replace('.', '')|replace('/', '')|replace('-', '')|trim -%}
+{%- if d|length == 14 -%}{{ d[0:2] }}.{{ d[2:5] }}.{{ d[5:8] }}/{{ d[8:12] }}-{{ d[12:14] }}{%- else -%}{{ valor or '—' }}{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Aviso padrão do Indicador de Pressão de Estoque (regra de negócio) ---- #}
+{%- macro nota_pressao() -%}
+<div class="nota-pressao">
+    <i class="bi bi-info-circle"></i>
+    <span>Sinalização gerencial estimada. Não representa lucro, margem, CMV nem estoque físico real.</span>
+</div>
+{%- endmacro -%}
+
+{# ---- Badge da Classe na Curva ABC (Princípio de Pareto) ---- #}
+{%- macro badge_abc(classe) -%}
+{%- if classe == 'A' -%}<span class="abc-badge abc-a" title="Estratégico — núcleo do faturamento">A</span>
+{%- elif classe == 'B' -%}<span class="abc-badge abc-b" title="Tático — faturamento intermediário">B</span>
+{%- elif classe == 'C' -%}<span class="abc-badge abc-c" title="Operacional — cauda longa">C</span>
+{%- else -%}<span class="abc-badge abc-muted">{{ classe }}</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Card-semáforo de risco (5W2H): recebe um dict de insights.gerar_semaforos ---- #}
+{%- macro semaforo_card(card) -%}
+{%- set icone = {'critico': 'bi-exclamation-octagon-fill', 'atencao': 'bi-exclamation-triangle-fill', 'oportunidade': 'bi-graph-up-arrow'}.get(card.nivel, 'bi-info-circle') -%}
+<div class="semaforo-card s-{{ card.nivel }}">
+    <div class="sc-head">
+        <span class="sc-dot"><i class="bi {{ icone }}"></i></span>
+        <span class="sc-title">{{ card.titulo }}</span>
+    </div>
+    <div class="sc-row"><span class="sc-key">O que fazer</span><span class="sc-val">{{ card.o_que_fazer }}</span></div>
+    <div class="sc-row"><span class="sc-key">Por que fazer</span><span class="sc-val">{{ card.por_que }}</span></div>
+</div>
+{%- endmacro -%}
+
+{# ---- Badge: status do chamado de suporte (ChamadoSuporte.status_chamado) ---- #}
+{%- macro badge_chamado(status) -%}
+{%- if status == 'RESOLVIDO' -%}<span class="nexo-badge b-green"><span class="dot"></span>Resolvido</span>
+{%- elif status == 'EM_ATENDIMENTO' -%}<span class="nexo-badge b-info"><span class="dot"></span>Em atendimento</span>
+{%- elif status == 'ABERTO' -%}<span class="nexo-badge b-amber"><span class="dot"></span>Aberto</span>
+{%- else -%}<span class="nexo-badge b-muted">{{ status }}</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Horário de Brasília de um instante do suporte ou do sininho (horario.py).
+   formato: 'completo' (29/10/2026 às 14:34), 'curto' (29/10 14:34) ou 'data'.
+   O atributo datetime leva o instante em ISO 8601 com fuso. ---- #}
+{%- macro horario(instante, formato='completo') -%}
+{%- if instante -%}<time datetime="{{ instante|iso_utc }}" title="{{ instante|horario_brasilia(rotulo=True) }}">{{ instante|horario_brasilia(formato) }}</time>
+{%- else -%}—{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Modal bloqueante do aceite dos Termos de Uso e da Política de Privacidade.
+   Desenhado pelo servidor e visível sem JavaScript, sem botão de fechar nem
+   data-bs-dismiss: Esc e clique fora não o fecham, e a página pedida nem foi
+   renderizada (termos_legais.trava_de_aceite). O texto é puro e sai escapado.
+   Regra da rolagem (static/js/aceite-rolagem.js, que o base.html inclui com o modal):
+   cada texto rola na própria caixa, e a caixa "Li e concordo" e o botão nascem
+   disabled e só liberam no fim de CADA texto. Sem JavaScript nada libera, e o
+   <noscript> explica; o servidor continua exigindo confirmo=1.
+   Saídas: aceitar, sair e os direitos do titular (exportar e pedir exclusão). ---- #}
+{%- macro modal_termos(documentos, proximo) -%}
+{#- Há dois tipos de documento (CHECK ck_documento_tipo): "varios" quer dizer os dois. -#}
+{%- set varios = documentos|length > 1 -%}
+<div class="modal nexo-modal termos-modal d-block" id="modalTermos" tabindex="-1" role="dialog" aria-modal="true"
+     aria-labelledby="modalTermosTitulo" aria-describedby="modalTermosIntro" data-bs-backdrop="static" data-bs-keyboard="false"
+     data-aceite-rolagem>
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalTermosTitulo"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Termos de Uso e Política de Privacidade</h2>
+            </div>
+            <div class="modal-body">
+                {% with mensagens = get_flashed_messages(with_categories=true) %}
+                {% for categoria, mensagem in mensagens %}
+                <div class="alert alert-{{ 'danger' if categoria == 'error' else categoria }} termos-aviso" role="alert">{{ mensagem }}</div>
+                {% endfor %}
+                {% endwith %}
+                <p id="modalTermosIntro">Para continuar usando o portal, leia {{ 'os dois documentos abaixo' if varios else 'o documento abaixo' }} até o fim e confirme.</p>
+                {% for doc in documentos %}
+                <section class="termos-documento" aria-labelledby="termosDocumento{{ doc.id_documento }}">
+                    <h3 id="termosDocumento{{ doc.id_documento }}">{{ doc.rotulo }} <span class="nexo-badge b-purple">{{ doc.rotulo_versao }}</span></h3>
+                    <p class="field-hint mb-0">Publicada em {{ horario(doc.publicado_em) }}.</p>
+                    <div class="termos-documento-texto" tabindex="0" role="region" aria-labelledby="termosDocumento{{ doc.id_documento }}"
+                         aria-describedby="termosAvisoRolagem" data-aceite-texto data-aceite-nome="{{ doc.rotulo }}">{{ doc.conteudo }}<span class="aceite-fim" data-aceite-fim aria-hidden="true"></span></div>
+                </section>
+                {% endfor %}
+            </div>
+            <div class="modal-footer termos-rodape">
+                <p class="field-hint aceite-aviso"><i class="bi bi-arrow-down-circle aceite-aviso-pendente" aria-hidden="true"></i><i class="bi bi-check-circle aceite-aviso-pronto" aria-hidden="true"></i>
+                    <span id="termosAvisoRolagem" data-aceite-aviso aria-live="polite"
+                          data-pronto="Você chegou ao fim {{ 'dos textos' if varios else 'do texto' }}. Agora marque a caixa para aceitar.">Role até o fim {{ 'de cada texto' if varios else 'do texto' }} para habilitar.</span></p>
+                <noscript><p class="field-hint aceite-aviso">Para aceitar, ative o JavaScript do navegador: a caixa e o botão só ficam disponíveis depois que você rola {{ 'cada texto' if varios else 'o texto' }} até o fim.</p></noscript>
+                <form method="POST" action="{{ url_for('cliente.aceitar_termos') }}" class="termos-form" data-envio-unico>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="proximo" value="{{ proximo }}">
+                    {% for doc in documentos %}<input type="hidden" name="documento" value="{{ doc.id_documento }}">{% endfor %}
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="termosConfirmo" name="confirmo" value="1" required disabled
+                               data-aceite-libera aria-describedby="termosAvisoRolagem">
+                        <label class="form-check-label" for="termosConfirmo">Li e concordo com os Termos de Uso e a Política de Privacidade</label>
+                    </div>
+                    <button type="submit" class="btn-nexo" disabled data-aceite-libera aria-describedby="termosAvisoRolagem"><i class="bi bi-check2-square" aria-hidden="true"></i> Aceitar e continuar</button>
+                </form>
+                <div class="termos-saidas">
+                    <p class="field-hint mb-0">Se não quiser aceitar, você pode exportar os seus dados, pedir a exclusão deles ou sair.</p>
+                    <a href="{{ url_for('cliente.configuracoes_exportar_dados') }}" class="btn-ghost btn-sm-x"><i class="bi bi-download" aria-hidden="true"></i> Exportar meus dados</a>
+                    <form method="POST" action="{{ url_for('cliente.configuracoes_solicitar_exclusao') }}" class="m-0" data-envio-unico
+                          data-confirm="Abrir um chamado pedindo a exclusão dos dados da sua empresa? Nada será apagado agora: a equipe NEXO fará a tratativa.">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-ghost btn-sm-x is-danger"><i class="bi bi-eraser" aria-hidden="true"></i> Solicitar exclusão dos dados</button>
+                    </form>
+                    <form method="POST" action="{{ url_for('auth.logout') }}" class="m-0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn-ghost btn-sm-x"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sair</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal-backdrop show" aria-hidden="true"></div>
+{%- endmacro -%}
+
+{# ---- Badge: categoria do chamado (recebe o dict de rótulos) ---- #}
+{%- macro badge_categoria(categoria, rotulos) -%}
+{%- set rotulo = rotulos.get(categoria, categoria) if rotulos else categoria -%}
+{%- if categoria == 'FINANCEIRO' -%}<span class="cat-badge cat-fin"><i class="bi bi-cash-coin"></i> {{ rotulo }}</span>
+{%- elif categoria == 'DUVIDA_TECNICA' -%}<span class="cat-badge cat-tec"><i class="bi bi-question-circle"></i> {{ rotulo }}</span>
+{%- elif categoria == 'ERRO_INTEGRACAO' -%}<span class="cat-badge cat-err"><i class="bi bi-plug"></i> {{ rotulo }}</span>
+{%- else -%}<span class="cat-badge">{{ rotulo }}</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Legenda metodológica da Curva ABC (embasamento Pareto 80-20) ---- #}
+{%- macro nota_abc() -%}
+<div class="nota-pressao nota-abc">
+    <i class="bi bi-bezier2" aria-hidden="true"></i>
+    <div class="abc-reading"><strong>Como ler a Curva ABC</strong>
+    <p>O líder fica na classe A. Para os demais, o acumulado define a classe. A vai até 80%, B vai de mais de 80% até 95% e C fica acima de 95%.</p>
+    <details><summary>Como são arredondados os percentuais</summary>
+    <p>O percentual conciliado é a diferença entre acumulados arredondados. A soma fecha em 100% na lista completa.
+    No gráfico do PDF, a taxa direta pode variar 0,01 ponto percentual para a mesma base.</p></details></div>
+</div>
+{%- endmacro -%}
+
+{# ---- Mini-pill de status de upload (VENDAS / COMPRAS): o estado também vai em texto
+   (lido por leitores de tela), não só na cor e no title. ---- #}
+{%- macro uppill(label, nome, status) -%}
+{%- set estados = {'PROCESSADO': ('b-green', 'processado'), 'ERRO': ('b-red', 'erro'), 'PENDENTE': ('b-amber', 'pendente')} -%}
+{%- set cor, texto = estados.get(status, ('b-muted', 'não enviado')) -%}
+<span class="nexo-badge {{ cor }}" title="{{ nome }}: {{ texto }}">{{ label }}<span class="visually-hidden"> {{ nome }}: {{ texto }}</span></span>
+{%- endmacro -%}
+
+{# ---- WhatsApp comercial da NEXO: links passivos wa.me, sem JavaScript.
+   O número chega por argumento (config.WHATSAPP_EMPRESA_NUMERO, que a factory já deixa só
+   com dígitos e o DDI 55). Só vale texto ASCII de 12 ou 13 dígitos começando por 55: um número
+   sem o DDI viraria link para outro país (62... é a Indonésia). Vazio ou qualquer outra coisa
+   não desenha nada, e a tela mostra o que mostrava antes (COM-001).
+   Os textos pré-preenchidos nunca levam dado do cliente: nem nome, nem empresa, nem o
+   assunto do chamado (só o número dele). Cadastro e recuperação de senha seguem por e-mail.
+   Exceção decidida pelo dono em 15/11/2026: o pré-cadastro da landing monta no navegador
+   (static/js/landing-precadastro.js) a mensagem com o que o próprio visitante digitou;
+   ver Docs/PRE_CADASTRO_LANDING.md. ---- #}
+{%- set whatsapp_textos = {
+    'contratar': 'Olá! Quero contratar um plano do NEXO Faturamento Inteligente.',
+    'contratar_plano': 'Olá! Quero contratar o plano %s do NEXO Faturamento Inteligente.',
+    'mudar_plano': 'Olá! Quero mudar o meu plano do NEXO Faturamento Inteligente.',
+    'renovar': 'Olá! Quero renovar o meu contrato do NEXO Faturamento Inteligente.',
+    'duvidas': 'Olá! Tenho dúvidas sobre o NEXO Faturamento Inteligente e quero falar com a equipe comercial.',
+    'suporte': 'Olá! Sou cliente do NEXO Faturamento Inteligente e preciso de atendimento.',
+    'chamado': 'Olá! Preciso de ajuda com o chamado #%s no NEXO Faturamento Inteligente.',
+} -%}
+
+{# ---- O número aceito para o wa.me, ou texto vazio: as telas usam o resultado no
+   {% if %} que troca o texto "canal ainda não publicado" pelo de contato. ---- #}
+{%- macro numero_whatsapp(numero) -%}
+{%- if numero is string and numero.isascii() and numero.isdigit() and numero.startswith('55') and numero|length in (12, 13) -%}{{ numero }}{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Link de contato pelo WhatsApp (abre em nova aba). O nome acessível começa pelo
+   rótulo visível; `contexto` (opcional) completa o nome só para leitores de tela, e
+   `descrito_por` aponta para o id do aviso que explica o contato.
+   icone: 'bi' (Bootstrap Icons, no portal), 'svg' (balão em SVG, na landing, que não
+   carrega o Bootstrap Icons) ou none. classe vazia: link de texto, sem classe. ---- #}
+{%- macro link_whatsapp(numero, texto, rotulo, classe='btn-ghost', icone='bi', descrito_por=none, contexto=none) -%}
+{%- set numero = numero_whatsapp(numero)|string -%}
+{%- if numero -%}
+<a{% if classe %} class="{{ classe }}"{% endif %} href="https://wa.me/{{ numero }}?text={{ texto|urlencode }}" target="_blank" rel="noopener noreferrer"{% if descrito_por %} aria-describedby="{{ descrito_por }}"{% endif %}>
+{%- if icone == 'bi' %}<i class="bi bi-whatsapp" aria-hidden="true"></i> {% elif icone == 'svg' %}<svg class="inline-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 20.5 5.07 15A8 8 0 1 1 8 17.93Z"/></svg> {% endif -%}
+{{ rotulo }}<span class="visually-hidden">{% if contexto %} {{ contexto }}{% endif %} (abre o WhatsApp em nova aba)</span></a>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ==== Avaliações dos clientes (COM-002): portal do cliente e moderação do admin, que carregam o
+   Bootstrap Icons. A landing não carrega e desenha as próprias estrelas (_avaliacao_landing.html). ==== #}
+
+{# ---- Nota de 1 a 5 em estrelas; o valor também vai em texto para leitores de tela ---- #}
+{%- macro estrelas(nota) -%}
+<span class="nota-estrelas" role="img" aria-label="Nota {{ nota }} de 5">
+{%- for i in range(1, 6) %}<i class="bi {{ 'bi-star-fill is-cheia' if i <= nota else 'bi-star' }}" aria-hidden="true"></i>{% endfor -%}
+</span>
+{%- endmacro -%}
+
+{# ---- Badge: moderação da avaliação (AvaliacaoCliente.status_moderacao) ---- #}
+{%- macro badge_moderacao(status) -%}
+{%- if status == 'APROVADA' -%}<span class="nexo-badge b-green"><span class="dot"></span>Aprovada</span>
+{%- elif status == 'REJEITADA' -%}<span class="nexo-badge b-red"><span class="dot"></span>Rejeitada</span>
+{%- elif status == 'PENDENTE' -%}<span class="nexo-badge b-amber"><span class="dot"></span>Pendente</span>
+{%- else -%}<span class="nexo-badge b-muted">{{ status }}</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Badge: situação pública da avaliação (aprovação e autorização são independentes) ---- #}
+{%- macro badge_publicacao(avaliacao) -%}
+{%- if avaliacao.no_ar -%}<span class="nexo-badge b-green"><span class="dot"></span>Publicada</span>
+{%- elif avaliacao.retirada_em -%}<span class="nexo-badge b-muted"><span class="dot"></span>Retirada</span>
+{%- elif not avaliacao.autoriza_publicacao -%}<span class="nexo-badge b-muted"><span class="dot"></span>Sem autorização</span>
+{%- else -%}<span class="nexo-badge b-purple"><span class="dot"></span>Autorizada</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{# ---- Badge: acompanhamento da sugestão (SugestaoMelhoria.status_acompanhamento) ---- #}
+{%- macro badge_sugestao(status) -%}
+{%- if status == 'CONCLUIDA' -%}<span class="nexo-badge b-green"><span class="dot"></span>Concluída</span>
+{%- elif status == 'EM_ANALISE' -%}<span class="nexo-badge b-info"><span class="dot"></span>Em análise</span>
+{%- elif status == 'NOVA' -%}<span class="nexo-badge b-amber"><span class="dot"></span>Nova</span>
+{%- else -%}<span class="nexo-badge b-muted">{{ status }}</span>
+{%- endif -%}
+{%- endmacro -%}

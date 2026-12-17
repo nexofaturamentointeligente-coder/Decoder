@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Entrar — NEXO{% endblock %}
+
+{% from "auth/_painel.html" import painel_acesso %}
+{% block extra_css %}<link href="{{ url_for('static', filename='css/nexo-acesso.css') }}" rel="stylesheet">{% endblock %}
+{% block content %}
+{# Esta página é renderizada DENTRO de .auth-wrap (base.html, ramo não autenticado).
+   As flashes são exibidas localmente abaixo, dentro do card — base.html não mostra
+   flashes globais para visitantes. #}
+{% call painel_acesso() %}
+<div class="auth-card">
+    <div class="access-heading">
+        <h1 class="auth-title">Acesse sua conta</h1>
+        <p class="auth-sub">Entre com seu e-mail e sua senha para abrir o portal.</p>
+    </div>
+
+    {# Login unificado: o backend autentica por e-mail/senha e direciona conforme
+       Usuario.role. Não há mais toggle de perfil — o seletor visual "Time Nexo /
+       Cliente" era redundante (o role já é consultado no banco).
+       O next da página (ex.: ?next=/avaliar) segue no action: o POST o lê da query e só o
+       segue se for um caminho local que abra por GET (auth._destino_seguro). #}
+    <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next') or none) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        {# Flashes locais (erro de credencial, sessão terminada etc.). #}
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="auth-flash-stack" aria-live="polite">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ 'danger' if category == 'error' else category }}" role="alert">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        {% endwith %}
+
+        <div class="mb-3">
+            <label for="email" class="nexo-label">E-mail</label>
+            <div class="position-relative">
+                <input type="email" name="email" id="email" class="form-control"
+                       value="{{ email_digitado|default('') }}"
+                       placeholder="voce@empresa.com.br" required autofocus autocomplete="username">
+            </div>
+        </div>
+        <div class="mb-4">
+            <label for="senha" class="nexo-label">Senha</label>
+            <div class="password-field">
+                {# Sem placeholder de "••••••••": parecia uma senha já preenchida. #}
+                <input type="password" name="senha" id="senha" class="form-control"
+                       required autocomplete="current-password">
+                <button type="button" class="password-toggle" id="toggleSenha"
+                        aria-label="Mostrar senha" title="Mostrar senha">
+                    <i class="bi bi-eye" id="toggleSenhaIcon" aria-hidden="true"></i>
+                </button>
+            </div>
+            {# Depois do campo (e não antes dele) a ordem de Tab fica e-mail → senha → esqueci → entrar. #}
+            <div class="text-end mt-2">
+                <a href="{{ url_for('auth.recuperar_senha') }}" class="auth-forgot">Esqueci minha senha</a>
+            </div>
+        </div>
+        {% if config.EXIBIR_CODIGO_ADMIN %}
+        <div class="mb-3">
+            <label for="codigo_admin" class="nexo-label">Código do autenticador administrativo</label>
+            <input type="text" id="codigo_admin" name="codigo_admin" class="form-control"
+                   inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"
+                   aria-describedby="codigo_admin_ajuda">
+            <small id="codigo_admin_ajuda">Apenas para administradores com autenticador. Clientes podem deixar em branco.</small>
+        </div>
+        {% endif %}
+        <button type="submit" class="btn-nexo auth-submit w-100 justify-content-center">
+            Entrar <i class="bi bi-arrow-right"></i>
+        </button>
+    </form>
+
+    {# Substitui o antigo "Cadastre-se aqui" — não há autocadastro no NEXO; o
+       onboarding é consultivo via /como-aderir. #}
+    <p class="auth-aside text-center mt-4 mb-0" style="font-size: 0.92rem; color: var(--text-muted, #9aa0b7);">
+        É novo por aqui?
+        <a href="{{ url_for('como_aderir') }}">
+            Saiba como ter acesso ao portal!
+        </a>
+    </p>
+</div>
+<p class="auth-tagline">Use as credenciais fornecidas pela equipe NEXO.</p>
+{% endcall %}
+{% endblock %}
+
+{% block extra_js %}
+<script nonce="{{ csp_nonce }}">
+  /* Mostrar/ocultar senha — JS vanilla. (Toggle de perfil removido junto com o
+     access-switch — login é unificado e o role vem do banco.) */
+  (function () {
+    var btn = document.getElementById('toggleSenha');
+    var inp = document.getElementById('senha');
+    var ic  = document.getElementById('toggleSenhaIcon');
+    if (!btn || !inp) return;
+    btn.addEventListener('click', function () {
+      var mostrar = inp.type === 'password';
+      inp.type = mostrar ? 'text' : 'password';
+      var label = mostrar ? 'Ocultar senha' : 'Mostrar senha';
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+      if (ic) ic.className = mostrar ? 'bi bi-eye-slash' : 'bi bi-eye';
+      inp.focus();
+    });
+  })();
+</script>
+{% endblock %}

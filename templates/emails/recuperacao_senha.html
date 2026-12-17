@@ -1,0 +1,27 @@
+{% extends "emails/_base.html" %}
+{% block content %}
+<h1 style="margin:0 0 8px;font-size:20px;color:#ffffff;">Redefinição de senha 🔐</h1>
+<p style="margin:0 0 18px;color:#c4c6d2;">
+  Olá{% if usuario and usuario.nome %}, {{ usuario.nome.split(' ')[0] }}{% endif %}! {% if pela_equipe %}A equipe NEXO corrigiu o e-mail de acesso
+  da sua conta para este endereço, e a senha anterior deixou de valer.{% else %}Recebemos um pedido para
+  redefinir a senha da sua conta NEXO.{% endif %} Clique no botão abaixo para criar uma nova senha.
+</p>
+
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 22px;">
+  <tr><td style="border-radius:10px;background:linear-gradient(135deg,#7c3aed 0%,#a855f7 100%);">
+    <a href="{{ link_url }}" style="display:inline-block;padding:13px 28px;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;">
+      Redefinir minha senha →
+    </a>
+  </td></tr>
+</table>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#181824;border-radius:12px;border:1px solid rgba(255,255,255,0.07);border-left:4px solid #f59e0b;margin-bottom:18px;">
+  <tr><td style="padding:14px 18px;color:#fcd99a;font-size:13px;line-height:1.5;">
+    ⏱️ Este link expira em <strong>15 minutos</strong> por segurança. Se ele expirar, basta solicitar um novo.
+  </td></tr>
+</table>
+
+<p style="margin:0;color:#9aa0b7;font-size:12px;line-height:1.5;">
+  {% if pela_equipe %}Se você não pediu esta correção, responda a este e-mail.{% else %}Se você não solicitou esta redefinição, ignore este e-mail — sua senha atual permanece inalterada.{% endif %}
+</p>
+{% endblock %}

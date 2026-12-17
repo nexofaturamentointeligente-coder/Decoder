@@ -1,0 +1,138 @@
+{# Catálogo de apresentação da landing. Nenhuma correspondência com chaves de contrato. #}
+{% set ofertas = [
+  dict(id="domo", nivel="DOMO", rotulo="Base obrigatória", nome="DOMO", tipo="Base obrigatória",
+    tabela="199,90", fundador="150,00", camadas="domo",
+    finalidade="Descubra onde a loja perde dinheiro e acompanhe as correções mês a mês.",
+    itens=["Raio-X completo", "Lista de produtos no prejuízo", "Scanner de preços", "Saúde do cadastro", "Plano de ação de 12 meses", "Evolução mensal"],
+    leitura="O Raio-X usa os relatórios da loja. Identificar prejuízo exige custos válidos. O histórico cresce a cada período analisado.",
+    nota="No DOMO, o valor Fundador de R$ 150,00 por mês é vitalício enquanto ativo."),
+  dict(id="f1", nivel="Fenda F1", rotulo="Margem & Custos", nome="Margem & Custos", tipo="Adicional ao DOMO",
+    tabela="99,90", fundador="79,90", camadas="f1",
+    finalidade="Veja quanto sobra das vendas depois do custo dos produtos e onde o preço precisa de revisão.",
+    itens=["Sobra bruta real", "Custo da mercadoria vendida (CMV)", "Lucro bruto por produto", "Alertas de aumento de custo sem reajuste"],
+    leitura="A análise depende dos custos informados e do histórico de preços. O resultado bruto ainda não desconta as despesas da loja."),
+  dict(id="f2", nivel="Fenda F2", rotulo="Estoque & Reposição", nome="Estoque & Reposição", tipo="Adicional ao DOMO",
+    tabela="79,90", fundador="59,90", camadas="f2",
+    finalidade="Priorize o que repor e identifique o capital preso em produtos de pouca saída.",
+    itens=["Sinais de ruptura de prateleira", "Produtos encalhados", "Cobertura em dias", "Giro de estoque"],
+    leitura="A análise exige saldos de estoque e histórico de vendas. O giro também requer custos. Um saldo zerado é um indício de ruptura que precisa ser confirmado na loja."),
+  dict(id="f3", nivel="Fenda F3", rotulo="Compras × Vendas", nome="Compras × Vendas", tipo="Adicional ao DOMO",
+    tabela="119,90", fundador="99,90", camadas="f3",
+    finalidade="Compare o que entrou e o que saiu no mês antes de fazer o próximo pedido.",
+    itens=["Fechamento mensal", "Pressão de estoque", "Saldo parado estimado", "Semáforos de compra", "Conciliação com o PDV"],
+    leitura="A conferência usa os relatórios de compras e vendas do período e o total informado no PDV. Pressão e saldo parado são estimativas gerenciais."),
+  dict(id="a1", nivel="Abismo A1", rotulo="Rentabilidade", nome="Auditoria de Rentabilidade", tipo="Auditoria adicional",
+    tabela="199,90", fundador="149,90", avulsa="490,00", camadas="a1",
+    finalidade="Revise preços, custos e margens com a equipe para localizar perdas por categoria.",
+    itens=["Margem por categoria", "Comparação com pares", "Auditoria de markup", "Identificação de omissões no ERP", "Ritual de auditoria"],
+    leitura="Serviço consultivo. A comparação com pares exige referências compatíveis. A equipe avalia os custos e as categorias disponíveis no sistema da loja."),
+  dict(id="a2", nivel="Abismo A2", rotulo="Capital de giro", nome="Auditoria de Capital de Giro", tipo="Auditoria adicional",
+    tabela="249,90", fundador="189,90", avulsa="590,00", camadas="a2",
+    finalidade="Priorize ações para liberar dinheiro imobilizado em estoque.",
+    itens=["Retorno da margem sobre o estoque (GMROI)", "Estoque parado em 60, 90 e 180 dias", "Caixa resgatável estimado", "Triagem por Urgência, Atenção e Eletiva", "Ritual de auditoria"],
+    leitura="Serviço consultivo. A equipe precisa de saldos, custos e histórico suficiente para cada período. O caixa resgatável é uma estimativa."),
+  dict(id="combo", nivel="Combo Fenda Completa", nome="Combo Fenda Completa", tipo="Valor total do pacote",
+    tabela="429,90", fundador="349,90", camadas="domo f1 f2 f3",
+    finalidade="Acesso a todos os módulos operativos do DOMO e das Fendas.",
+    nota="Na tabela, os módulos separados somam R$ 499,60 por mês. Com o combo, a economia mensal é de R$ 69,70.",
+    leitura="Reúna diagnóstico, margem, estoque e compras na análise da operação."),
+  dict(id="total", nivel="Iceberg Total", nome="Iceberg Total", tipo="Valor total do pacote",
+    tabela="749,90", fundador="599,90", camadas="domo f1 f2 f3 a1 a2",
+    finalidade="Acesso completo aos módulos e auditorias do Iceberg NEXO.",
+    leitura="Inclui os módulos operacionais e os serviços consultivos de rentabilidade e capital de giro.")
+] %}
+
+{% macro interesse(o) -%}
+  {%- if o.get("rotulo") and o.id != 'domo' -%}{{ o.nivel }} · {{ o.rotulo }}{%- else -%}{{ o.nivel }}{%- endif -%}
+{%- endmacro %}
+
+{% macro valor(o, preco) -%}
+  {% if o.get("rotulo") and o.id != 'domo' %}+ {% endif %}R$ {{ preco }}
+{%- endmacro %}
+
+{% macro controle(o) %}
+  <button type="button" class="ice-choice" data-ice-select="{{ o.id }}"
+          aria-controls="ice-info" aria-pressed="{{ 'true' if o.id == 'domo' else 'false' }}">
+    <strong>{{ o.nivel }}</strong>
+    {% if o.get("rotulo") %}<span>{{ o.rotulo }}</span>{% else %}<span>{{ o.camadas|upper|replace(' ', ' + ') }}</span>{% endif %}
+  </button>
+{% endmacro %}
+
+{% macro ficha(o) %}
+<article class="ice-card" data-ice-card="{{ o.id }}" data-layers="{{ o.camadas }}" aria-labelledby="ice-title-{{ o.id }}">
+  <header>
+    <p class="ice-kicker">{% if o.get("rotulo") and o.id != 'domo' %}{{ o.nivel }} <span aria-hidden="true">·</span> {% endif %}{{ o.tipo }}</p>
+    <h3 id="ice-title-{{ o.id }}">{{ o.nome }}</h3>
+    <p class="ice-purpose">{{ o.finalidade }}</p>
+  </header>
+  <dl class="ice-prices">
+    <div><dt>Tabela mensal</dt><dd>{{ valor(o, o.tabela) }}</dd></div>
+    <div><dt>Fundador mensal</dt><dd>{{ valor(o, o.fundador) }}</dd></div>
+  </dl>
+  {% if o.get("avulsa") %}<p class="ice-note">Auditoria avulsa por <strong>R$ {{ o.avulsa }}</strong></p>{% endif %}
+  {% if o.get("nota") %}<p class="ice-note">{{ o.nota }}</p>{% endif %}
+  {% if o.get("itens") %}
+  <h4>{{ "Escopo da auditoria" if o.get("avulsa") else "O que a análise cobre" }}</h4>
+  <ul class="ice-list">{% for item in o.itens %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% else %}
+  <h4>{{ o.camadas|upper|replace(' ', ' + ') }}</h4>
+  <ul class="ice-list">
+    {% for componente in ofertas[:6] if componente.id in o.camadas.split() %}
+    <li>{{ interesse(componente) }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <p class="ice-reading">{{ o.leitura }}</p>
+</article>
+{% endmacro %}
+
+{% macro apresentar() %}
+<section id="planos" aria-labelledby="plans-title">
+  <div class="container">
+    <div class="lp-secao-cabeca">
+      <span class="section-tag">Planos modulares</span>
+      <h2 id="plans-title" class="section-title">Iceberg <span class="accent">NEXO</span></h2>
+      <p class="section-subtitle">Comece pelo DOMO. Acrescente as Fendas para aprofundar a análise da operação e os Abismos para auditar rentabilidade e capital de giro.</p>
+    </div>
+    <div class="iceberg" data-iceberg>
+      <div class="ice-explorer">
+        <div class="ice-scene">
+          {% include "_iceberg_arte.html" %}
+          <div class="ice-levels" role="group" aria-label="Camadas do Iceberg" hidden>
+            {% for o in ofertas[:6] %}{{ controle(o) }}{% endfor %}
+          </div>
+        </div>
+        <div class="ice-packages" role="group" aria-label="Pacotes completos" hidden>
+          {% for o in ofertas[6:] %}{{ controle(o) }}{% endfor %}
+        </div>
+        <div class="ice-help" hidden>
+          <span>Selecione uma camada ou pacote.</span>
+          <button type="button" class="ice-motion" data-ice-motion hidden>Pausar animação</button>
+        </div>
+      </div>
+      <div id="ice-info">
+        {% for o in ofertas %}{{ ficha(o) }}{% endfor %}
+      </div>
+      <div class="visually-hidden" role="status" data-ice-status aria-atomic="true"></div>
+    </div>
+    <div class="ice-terms">
+      <p><strong>Condição Fundador</strong> para os 10 primeiros clientes. Os valores com <strong>+</strong> se somam à base obrigatória. Os pacotes já incluem o DOMO.</p>
+      <p>Os recursos do portal dependem dos dados enviados e das permissões do contrato. As auditorias são serviços da equipe NEXO. A consulta aqui não altera sua assinatura.</p>
+    </div>
+    <details class="ice-compare">
+      <summary>Comparar todos os preços</summary>
+      <table>
+        <caption class="visually-hidden">Mensalidades e auditorias avulsas do Iceberg NEXO em reais</caption>
+        <thead><tr><th scope="col">Módulo ou pacote</th><th scope="col">Tabela mensal</th><th scope="col">Fundador mensal</th></tr></thead>
+        <tbody>
+        {% for o in ofertas %}
+          <tr><th scope="row">{{ interesse(o) }}
+            {% if o.get("avulsa") %}<small>Avulsa por R$ {{ o.avulsa }}</small>{% endif %}
+          </th><td>{{ valor(o, o.tabela) }}</td><td>{{ valor(o, o.fundador) }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </div>
+</section>
+{% endmacro %}

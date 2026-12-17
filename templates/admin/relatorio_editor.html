@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+
+{% block title %}Editor do relatório — NEXO Admin{% endblock %}
+{% block page_title %}Relatório estratégico{% endblock %}
+
+{% block content %}
+{% set rel = analise.relatorio %}
+{% set emp = analise.empresa.nome_fantasia or analise.empresa.razao_social %}
+{% set publicado = rel.publicado if rel else false %}
+{% set divergente = validacao and validacao.status_validacao == 'DIVERGENTE_PDV' %}
+{% set ia_bloqueada = bloqueio_indicadores or validacao and validacao.status_validacao in ('DIVERGENTE_PDV', 'PENDENTE') %}
+
+<div class="page-head">
+    <div>
+        <h1>Editor do relatório estratégico</h1>
+        <p class="sub">{{ emp }} · {{ analise.periodo_efetivo[0].strftime('%d/%m/%Y') }} – {{ analise.periodo_efetivo[1].strftime('%d/%m/%Y') }}
+            {% if publicado %}<span class="nexo-badge b-green ms-2"><i class="bi bi-broadcast"></i> Publicado</span>{% else %}<span class="nexo-badge b-muted ms-2">Rascunho</span>{% endif %}
+        </p>
+    </div>
+    <div class="page-head-actions">
+        <a href="{{ url_for('admin.analise_upload', id_analise=analise.id_analise) }}" class="btn-ghost"><i class="bi bi-arrow-left"></i> Voltar</a>
+    </div>
+</div>
+
+{# ---------------- Trava do total do PDV ---------------- #}
+{% if divergente %}
+{{ m.card_pdv_consultor(validacao, 'Divergência no total do PDV', url_for('admin.analise_upload', id_analise=analise.id_analise), 'Abrir a análise') }}
+{% elif bloqueio_publicacao %}
+<div class="aviso-contrato is-alerta" role="status">
+    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <div><strong>{{ bloqueio_publicacao }}</strong></div>
+</div>
+{% endif %}
+
+{% if analise.indicador %}
+<details class="nexo-card mb-3 p-3" {{ 'open' if rel and rel.gerado_por_ia else '' }}>
+    <summary>Conferir o rascunho com os indicadores e a última publicação</summary>
+    {% set kpi = analise.indicador %}
+    <p>Vendas R$ {{ m.brl(kpi.faturamento_total) }} · Compras R$ {{ m.brl(kpi.total_comprado) }} ·
+       Compras menos vendas R$ {{ m.brl(kpi.saldo_estimado_compras_vendas) }}</p>
+    {% if rel and rel.rascunho_difere_da_publicacao %}
+        {% for rotulo, campo in [('Título', 'titulo'), ('Resumo', 'resumo_executivo'), ('Conclusão', 'conclusao_estrategica')] %}
+            {% if rel|attr(campo) != rel.publicada|attr(campo) %}
+            <h3 class="h6">{{ rotulo }} alterado</h3>
+            <p class="text-break"><strong>Publicado</strong> {{ rel.publicada|attr(campo) or '—' }}</p>
+            <p class="text-break"><strong>Rascunho salvo</strong> {{ rel|attr(campo) or '—' }}</p>
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+    <p class="small">A IA pode selecionar a apresentação e o tema da recomendação. O sistema monta os valores a partir dos indicadores. Revise também as edições manuais.</p>
+</details>
+{% endif %}
+
+{# ---------------- Geração automatizada por IA ---------------- #}
+<div class="nexo-card mb-4" style="border-color:rgba(168,85,247,0.32);">
+    <div class="nexo-card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+            <h2 style="font-size:1.02rem;margin:0 0 4px;"><i class="bi bi-robot text-purple"></i> Gerar devolutiva por Inteligência Artificial</h2>
+            <p class="sub mb-0" style="color:var(--text-muted);font-size:0.88rem;">{% if geracao_externa %}Ao gerar o rascunho, a Nexo envia à Anthropic o período e indicadores agregados, inclusive valores financeiros. Os nomes da empresa e dos produtos são substituídos por marcadores.{% else %}Geração local a partir dos indicadores e da Curva ABC.{% endif %} Revise o <strong>Resumo Executivo</strong> e a <strong>Conclusão Estratégica</strong> antes de publicar.</p>
+            {% if rel and rel.gerado_por_ia %}<span class="nexo-badge b-purple mt-2"><i class="bi bi-robot"></i> Conteúdo atual gerado por IA</span>{% endif %}
+            {% if rel and rel.rascunho_difere_da_publicacao %}<span class="nexo-badge b-amber mt-2"><i class="bi bi-pencil"></i> Rascunho diferente do texto publicado: o cliente continua vendo a versão publicada</span>{% endif %}
+        </div>
+        <form method="POST" action="{{ url_for('admin.analise_relatorio', id_analise=analise.id_analise) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="versao_rascunho" value="{{ rel.versao_rascunho if rel else 0 }}">
+            <button type="submit" name="acao" value="gerar_ia" class="btn-nexo" {{ '' if (analise.indicador and not ia_bloqueada) else 'disabled' }}>
+                <i class="bi bi-stars"></i> Gerar com IA
+            </button>
+        </form>
+    </div>
+</div>
+
+<form method="POST" action="{{ url_for('admin.analise_relatorio', id_analise=analise.id_analise) }}" class="relatorio-doc">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {# SEC-003: versão exibida; o servidor recusa salvar por cima de uma edição mais nova. #}
+    <input type="hidden" name="versao_rascunho" value="{{ rel.versao_rascunho if rel else 0 }}">
+    <div class="nexo-card mb-4">
+        <div class="nexo-card-body">
+            <div class="mb-3">
+                <label class="nexo-label" for="titulo">Título <span class="req">*</span></label>
+                <input type="text" class="form-control" id="titulo" name="titulo" value="{{ rel.titulo if rel else '' }}" placeholder="Ex.: Análise de Faturamento — período de referência" required>
+            </div>
+            <div class="mb-3">
+                <label class="nexo-label" for="resumo_executivo">Resumo executivo</label>
+                <textarea class="form-control" id="resumo_executivo" name="resumo_executivo" rows="3" placeholder="Síntese do período em poucas linhas…">{{ rel.resumo_executivo if (rel and rel.resumo_executivo) else '' }}</textarea>
+            </div>
+            <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                    <label class="nexo-label" for="pontos_positivos"><i class="bi bi-hand-thumbs-up text-green"></i> Pontos positivos</label>
+                    <textarea class="form-control" id="pontos_positivos" name="pontos_positivos" rows="5" placeholder="Destaques do período…">{{ rel.pontos_positivos if (rel and rel.pontos_positivos) else '' }}</textarea>
+                </div>
+                <div class="col-12 col-lg-6">
+                    <label class="nexo-label" for="pontos_de_alerta"><i class="bi bi-exclamation-triangle text-amber"></i> Pontos de alerta</label>
+                    <textarea class="form-control" id="pontos_de_alerta" name="pontos_de_alerta" rows="5" placeholder="Riscos e atenções…">{{ rel.pontos_de_alerta if (rel and rel.pontos_de_alerta) else '' }}</textarea>
+                </div>
+            </div>
+            <div class="mt-3">
+                <label class="nexo-label" for="recomendacoes"><i class="bi bi-lightbulb text-purple"></i> Recomendações</label>
+                <textarea class="form-control" id="recomendacoes" name="recomendacoes" rows="4" placeholder="Ações sugeridas para o próximo ciclo…">{{ rel.recomendacoes if (rel and rel.recomendacoes) else '' }}</textarea>
+            </div>
+            <div class="mt-3">
+                <label class="nexo-label" for="conclusao_estrategica"><i class="bi bi-flag text-purple"></i> Conclusão estratégica <span class="req">*</span></label>
+                <textarea class="form-control" id="conclusao_estrategica" name="conclusao_estrategica" rows="4" placeholder="A mensagem central entregue ao cliente (obrigatória)…" required>{{ rel.conclusao_estrategica if (rel and rel.conclusao_estrategica) else '' }}</textarea>
+                <p class="field-hint mt-2 mb-0">Preencha o resumo e a conclusão. Confira os arquivos antes de publicar. Os demais campos são apoio interno — os alertas viram semáforos automáticos no painel do cliente.</p>
+            </div>
+        </div>
+    </div>
+
+    {% if lote %}
+    <fieldset class="mb-4">
+        <legend class="h6">Conferência dos arquivos antes de publicar</legend>
+        <input type="hidden" name="assinatura_lote" value="{{ lote.assinatura }}">
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="confirma_origem" name="confirma_origem" value="1">
+            <label class="form-check-label" for="confirma_origem">Conferi os relatórios de <strong>{{ emp }}</strong>
+                de {{ analise.periodo_inicio.strftime('%d/%m/%Y') }} a {{ analise.periodo_fim.strftime('%d/%m/%Y') }}.
+                A filial e o período estão corretos e os arquivos de vendas e compras estão nas posições certas.</label>
+        </div>
+        <label class="form-label" for="total_liquido_compras">Total líquido das compras no sistema de origem (R$)</label>
+        <input class="form-control" type="text" inputmode="decimal" maxlength="32" autocomplete="off"
+               id="total_liquido_compras" name="total_liquido_compras" aria-describedby="orientacao-compras">
+        <p class="field-hint mt-2" id="orientacao-compras">Use o fechamento do período, descontando devoluções e cancelamentos. Confira até os centavos. Para salvar rascunho, deixe o campo vazio.</p>
+        {% if lote.aviso %}
+        <div class="alert alert-warning">{{ lote.aviso }} Se for duplicação, corrija o arquivo e reprocesse.</div>
+        <label class="form-label" for="justificativa_lote">Se forem operações distintas, explique o motivo sem informar dados pessoais</label>
+        <textarea class="form-control" id="justificativa_lote" name="justificativa_lote" rows="3" maxlength="500"></textarea>
+        {% endif %}
+    </fieldset>
+    {% endif %}
+    {% if rel and rel.gerado_por_ia %}
+    <div class="form-check mb-3" style="color:var(--text-muted);">
+        {# SEC-003/SEC-006: texto gerado por IA só é publicado após revisão humana declarada. #}
+        <input class="form-check-input" type="checkbox" id="revisao_confirmada" name="revisao_confirmada" value="1">
+        <label class="form-check-label" for="revisao_confirmada">Revisei o texto gerado por IA (resumo e conclusão) e confirmo que os valores e recomendações estão corretos para publicação.</label>
+    </div>
+    {% endif %}
+    <div class="d-flex flex-wrap gap-2 justify-content-end">
+        <button type="submit" name="acao" value="rascunho" class="btn-ghost"><i class="bi bi-save"></i> Salvar rascunho</button>
+        {% if publicado %}
+        <button type="submit" name="acao" value="despublicar" class="btn-ghost is-danger"><i class="bi bi-eye-slash"></i> Despublicar</button>
+        {# SEC-003: o texto editado só chega ao cliente por uma nova publicação explícita. #}
+        <button type="submit" name="acao" value="publicar" class="btn-nexo"><i class="bi bi-broadcast"></i> Publicar alterações</button>
+        {% else %}
+        <button type="submit" name="acao" value="publicar" class="btn-nexo" {{ 'disabled' if bloqueio_publicacao }}><i class="bi bi-broadcast"></i> Publicar para cliente</button>
+        {% endif %}
+    </div>
+</form>
+{% endblock %}

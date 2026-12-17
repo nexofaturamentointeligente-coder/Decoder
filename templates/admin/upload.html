@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+
+{% block title %}Detalhe da análise — NEXO Admin{% endblock %}
+{% block page_title %}Análise · Upload{% endblock %}
+
+{% block content %}
+{% set titulo_emp = analise.empresa.nome_fantasia or analise.empresa.razao_social %}
+{% set up_v = (analise.uploads | selectattr('tipo_relatorio', 'equalto', 'VENDAS') | list | first) %}
+{% set up_c = (analise.uploads | selectattr('tipo_relatorio', 'equalto', 'COMPRAS') | list | first) %}
+{% set stv = up_v.status_processamento if up_v else none %}
+{% set stc = up_c.status_processamento if up_c else none %}
+{% set pode_processar = up_v and up_c %}
+
+<div class="page-head">
+    <div>
+        <h1>{{ titulo_emp }}</h1>
+        <p class="sub">{% if analise.divergencia_periodo %}Cadastro · {% endif %}Análise {{ analise.tipo_cadastro }} · {{ analise.periodo_inicio.strftime('%d/%m/%Y') }} – {{ analise.periodo_fim.strftime('%d/%m/%Y') }} · ref. {{ analise.referencia_cadastro }}</p>
+    </div>
+    <div class="page-head-actions">
+        <a href="{{ url_for('admin.analises') }}" class="btn-ghost"><i class="bi bi-arrow-left"></i> Voltar às análises</a>
+    </div>
+</div>
+
+{# ---------------- Resumo da análise ---------------- #}
+<div class="nexo-card mb-4">
+    <div class="nexo-card-body">
+        <div class="row g-3 upload-summary">
+            <div class="col-6 col-md-3"><div class="kpi-label">Análise</div><div class="fw-num">#{{ analise.id_analise }}</div></div>
+            <div class="col-6 col-md-3"><div class="kpi-label">Tipo</div><div>{{ analise.tipo_cadastro }}</div></div>
+            <div class="col-6 col-md-3"><div class="kpi-label">Referência</div><div class="t-mono">{{ analise.referencia_cadastro }}</div></div>
+            <div class="col-6 col-md-3"><div class="kpi-label">Status</div><div>{{ m.badge_analise(analise.status_analise) }}</div></div>
+            {% if pdv_disponivel %}
+            <div class="col-12"><div class="kpi-label">Total do PDV</div><div class="d-flex flex-wrap align-items-center gap-2">{{ m.badge_pdv(validacao.status_validacao if validacao else none) }}{% if validacao %} <span class="fw-num">R$ {{ m.brl(validacao.valor_pdv_informado) }}</span>{% endif %}</div></div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if validacao and validacao.status_validacao == 'DIVERGENTE_PDV' %}
+{{ m.card_pdv_consultor(validacao, 'Divergência no total do PDV') }}
+{% endif %}
+
+{# ---------------- Uploads VENDAS / COMPRAS (reais) ---------------- #}
+<div class="upload-pair mb-4">
+    {% for slot in [
+        {'tipo': 'VENDAS', 'titulo': 'Relatório de Vendas', 'desc': 'Giro de vendas por produto', 'up': up_v},
+        {'tipo': 'COMPRAS', 'titulo': 'Relatório de Compras', 'desc': 'Posição de compras do período', 'up': up_c}
+    ] %}
+    <div class="upload-column">
+        <div class="upload-slot {{ 'is-done' if (slot.up and slot.up.status_processamento == 'PROCESSADO') else ('is-error' if (slot.up and slot.up.status_processamento == 'ERRO') else '') }}">
+            <div class="upload-slot-head">
+                <div class="title" id="dzTituloAdmin{{ slot.tipo }}"><i class="bi bi-filetype-csv"></i> {{ slot.titulo }}</div>
+                {% if slot.up %}{{ m.badge_upload(slot.up.status_processamento) }}{% else %}<span class="nexo-badge b-muted">NÃO ENVIADO</span>{% endif %}
+            </div>
+            <p class="field-hint">{{ slot.desc }} · CSV ou XLSX</p>
+            {% if slot.up and slot.up.mensagem_erro %}
+            <div class="alert alert-danger py-2 px-3">
+                <i class="bi bi-exclamation-triangle"></i> {{ slot.up.mensagem_erro }}
+            </div>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('admin.analise_upload', id_analise=analise.id_analise) }}" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="tipo_relatorio" value="{{ slot.tipo }}">
+                {# Trava do total do PDV: reenviar Vendas com o total corrigido é a saída da divergência. #}
+                {% if slot.tipo == 'VENDAS' and pdv_disponivel %}
+                <div class="mb-3">
+                    <label class="nexo-label" for="valorPdvAdmin">Total de vendas no PDV, em reais <span class="req" aria-hidden="true">*</span></label>
+                    <div class="input-group">
+                        <span class="input-group-text">R$</span>
+                        <input type="text" inputmode="decimal" class="form-control" id="valorPdvAdmin" name="valor_pdv_informado" placeholder="Ex: 150.000,00" maxlength="32" autocomplete="off" aria-describedby="valorPdvAdminDica" required>
+                    </div>
+                    <p class="field-hint mt-1 mb-0" id="valorPdvAdminDica">O total de vendas que o PDV mostra neste relatório, de {{ analise.periodo_inicio.strftime('%d/%m/%Y') }} a {{ analise.periodo_fim.strftime('%d/%m/%Y') }}.{% if validacao %} Último informado: R$ {{ m.brl(validacao.valor_pdv_informado) }}.{% endif %}</p>
+                </div>
+                {% elif slot.tipo == 'COMPRAS' and pdv_disponivel %}
+                <div class="upload-check mb-3">
+                    <strong><i class="bi bi-calendar-check" aria-hidden="true"></i> Confira o período das entradas</strong>
+                    <span>{{ analise.periodo_inicio.strftime('%d/%m/%Y') }} a {{ analise.periodo_fim.strftime('%d/%m/%Y') }}</span>
+                    <p class="field-hint mb-0">Use o mesmo período das vendas. Confira se o arquivo traz o valor das mercadorias separado do total da nota fiscal.</p>
+                </div>
+                {% endif %}
+                <label class="dropzone {{ 'is-recebido' if slot.up }}" data-max-bytes="{{ teto_arquivo_mensal() }}" data-dz>
+                    <div class="dz-icon"><i class="bi {{ 'bi-file-earmark-check' if slot.up else 'bi-cloud-arrow-up' }}" aria-hidden="true"></i></div>
+                    <div class="dz-estado" id="dzEstadoAdmin{{ slot.tipo }}" data-dz-estado data-vazio="{{ 'Arquivo recebido' if slot.up else '' }}">{{ 'Arquivo recebido' if slot.up else '' }}</div>
+                    <div class="dz-title" id="dzNomeAdmin{{ slot.tipo }}" data-dz-label data-vazio="{{ slot.up.nome_arquivo_original if slot.up else 'Arraste o arquivo ou clique para selecionar' }}">{{ slot.up.nome_arquivo_original if slot.up else 'Arraste o arquivo ou clique para selecionar' }}</div>
+                    <div class="dz-hint" id="dzHintAdmin{{ slot.tipo }}">{{ 'Para reenviar, arraste ou selecione um arquivo novo (.csv ou .xlsx)' if slot.up else 'Formatos aceitos: .csv, .xlsx' }} · até {{ tamanho_arquivo_mensal() }}</div>
+                    <div class="dz-erro" data-dz-erro role="alert"></div>
+                    <input type="file" name="arquivo" accept=".csv,.xlsx" data-dz-input
+                           {# Nome acessível com os textos visíveis (título do slot, estado e nome do arquivo). #}
+                           aria-labelledby="dzTituloAdmin{{ slot.tipo }} dzEstadoAdmin{{ slot.tipo }} dzNomeAdmin{{ slot.tipo }}" aria-describedby="dzHintAdmin{{ slot.tipo }}">
+                </label>
+                <button type="submit" class="btn-ghost w-100 justify-content-center mt-3"><i class="bi bi-upload" aria-hidden="true"></i> {{ 'Reenviar' if slot.up else 'Enviar' }} {{ slot.tipo|capitalize }}</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{# ---------------- Trava do total do PDV: correção só do total, sem o arquivo ---------------- #}
+{% if pdv_disponivel and up_v %}
+<div class="nexo-card mb-4">
+    <div class="nexo-card-body">
+        <h2 style="font-size:1.02rem;margin:0 0 4px;">Corrigir só o total do PDV</h2>
+        <p class="sub" style="color:var(--text-muted);font-size:0.88rem;">Para erro de digitação: o arquivo de Vendas continua o mesmo. Fica registrado quem informou, e a análise precisa ser processada de novo.</p>
+        <form method="POST" action="{{ url_for('admin.corrigir_total_pdv', id_analise=analise.id_analise) }}" class="d-flex flex-wrap align-items-end gap-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label class="nexo-label" for="valorPdvCorrecao">Total de vendas no PDV, em reais</label>
+                <div class="input-group">
+                    <span class="input-group-text">R$</span>
+                    <input type="text" inputmode="decimal" class="form-control" id="valorPdvCorrecao" name="valor_pdv_informado" placeholder="Ex: 150.000,00" maxlength="32" autocomplete="off" required>
+                </div>
+            </div>
+            <button type="submit" class="btn-ghost"><i class="bi bi-pencil" aria-hidden="true"></i> Salvar total</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+{# ---------------- Processar ---------------- #}
+<div class="nexo-card mb-4">
+    <div class="nexo-card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+            <h2 style="font-size:1.02rem;margin:0 0 4px;">Processar análise</h2>
+            <p class="sub mb-0" style="color:var(--text-muted);font-size:0.88rem;">
+                {% if pode_processar %}
+                    Os dois relatórios estão disponíveis. O motor ETL calculará os indicadores.
+                {% else %}
+                    Envie os relatórios de <strong>Vendas</strong> e <strong>Compras</strong> para habilitar o processamento.
+                {% endif %}
+            </p>
+        </div>
+        <form method="POST" action="{{ url_for('admin.processar_analise', id_analise=analise.id_analise) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="chave_processamento" value="{{ chave_processamento }}">
+            {% set repetir = stv == 'PROCESSADO' and stc == 'PROCESSADO' and not (validacao and validacao.status_validacao == 'PENDENTE') %}
+            <button type="submit" class="btn-nexo" name="reprocessar" value="{{ '1' if repetir else '0' }}" {{ '' if pode_processar else 'disabled' }}>
+                <i class="bi bi-cpu"></i> {{ 'Reprocessar este par' if repetir else 'Processar agora' }}
+            </button>
+        </form>
+    </div>
+</div>
+
+{# ---------------- KPIs: somente se houver indicador real ---------------- #}
+<div class="nexo-card-head px-0 mb-3" style="border:none;">
+    <div><h2>Indicadores gerados</h2><p class="sub">Resultado de {{ m.periodo(analise.periodo_efetivo[0], analise.periodo_efetivo[1]) }}</p></div>
+</div>
+{% if analise.indicador %}
+{% set ind = analise.indicador %}
+{% if analise.divergencia_periodo %}
+<div class="alert alert-warning" role="alert">{{ analise.divergencia_periodo }}</div>
+{% elif stv in ('ERRO', 'PENDENTE') or stc in ('ERRO', 'PENDENTE') %}
+<div class="alert alert-warning" role="status">Estes indicadores são do último processamento válido. Confira os novos arquivos antes de publicar.</div>
+{% endif %}
+<div class="row g-3 mb-3">
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Faturamento total</span><span class="kpi-icon is-green"><i class="bi bi-graph-up-arrow"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(ind.faturamento_total) }}</div></div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Total comprado</span><span class="kpi-icon is-info"><i class="bi bi-bag-check"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(ind.total_comprado) }}</div></div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Indicador de Pressão de Estoque</span><span class="kpi-icon is-amber"><i class="bi bi-box-seam"></i></span></div><div class="kpi-value"><small>R$</small> {{ m.brl(ind.saldo_estimado_compras_vendas) }}</div></div>
+    </div>
+</div>
+<div class="mb-3">{{ m.nota_pressao() }}</div>
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Produto mais vendido</span><span class="kpi-icon"><i class="bi bi-trophy"></i></span></div><div class="fw-bold mt-1">{{ ind.produto_mais_vendido_nome or '—' }}</div><div class="kpi-foot">{{ m.num(ind.produto_mais_vendido_quantidade) }} un</div></div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Maior faturamento</span><span class="kpi-icon"><i class="bi bi-cash-stack"></i></span></div><div class="fw-bold mt-1">{{ ind.produto_maior_faturamento_nome or '—' }}</div><div class="kpi-foot">R$ {{ m.brl(ind.produto_maior_faturamento_valor) }}</div></div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="kpi-tile"><div class="kpi-top"><span class="kpi-label">Maior saldo estimado parado</span><span class="kpi-icon"><i class="bi bi-archive"></i></span></div>
+            {% if ind.produto_maior_saldo_parado_nome %}
+                <div class="fw-bold mt-1">{{ ind.produto_maior_saldo_parado_nome }}</div><div class="kpi-foot">{{ m.num(ind.saldo_estimado_parado) }} un em saldo</div>
+            {% else %}
+                <div class="fw-bold mt-1 text-dim">Não calculado</div><div class="kpi-foot">compras sem produto + quantidade</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+<div class="d-flex justify-content-end">
+    <a href="{{ url_for('admin.analise_relatorio', id_analise=analise.id_analise) }}" class="btn-nexo"><i class="bi bi-pencil-square"></i> Editor do relatório estratégico</a>
+</div>
+{% else %}
+<div class="nexo-card">
+    <div class="empty-state">
+        <div class="es-icon"><i class="bi bi-bar-chart-line"></i></div>
+        <h3>Indicadores ainda não foram gerados para esta análise.</h3>
+        <p>Envie os relatórios de VENDAS e COMPRAS e clique em “Processar agora” para gerar os indicadores.</p>
+        <a href="{{ url_for('admin.analise_relatorio', id_analise=analise.id_analise) }}" class="btn-ghost mt-3"><i class="bi bi-pencil-square"></i> Editor do relatório estratégico</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{# O comportamento das dropzones (teclado, arrastar e soltar, estados e validação) é
+   compartilhado com o envio do cliente e fica em base.html. #}
